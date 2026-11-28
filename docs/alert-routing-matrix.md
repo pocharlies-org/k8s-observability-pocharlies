@@ -1,6 +1,6 @@
 # Matriz de routing de alertas — estado actual y destino en Keep
 
-Generado el 2026-11-26 por `scripts/alert_routing.py matrix` desde las VMRules del
+Generado el 2026-11-28 por `scripts/alert_routing.py matrix` desde las VMRules del
 clúster `x86-k3s` y las definidas en `manifests/` (SC-1835), simulando el
 matching de Alertmanager sobre `VMAlertmanagerConfig monitoring/synapse-webhook`.
 
@@ -17,16 +17,16 @@ aviso lo decide una regla de correlación de `keep/rules/correlation-rules.yaml`
 
 | destino hoy | series | % |
 |---|---:|---:|
-| keep | 394 | 97% |
+| keep | 395 | 97% |
 | **BLACKHOLE (se descarta)** | 12 | 3% |
-| **TOTAL** | **406** | 100% |
+| **TOTAL** | **407** | 100% |
 
 ### Taxonomía de severidad realmente emitida
 
 | valor | series | ¿lo contempla el árbol? |
 |---|---:|---|
 | `warning` | 245 | sí — catch-all → `keep` |
-| `critical` | 148 | sí — `severity = critical` |
+| `critical` | 149 | sí — `severity = critical` |
 | `info` | 11 | **no** — cae al receiver raíz |
 | `none` | 2 | **no** — cae al receiver raíz |
 
@@ -39,7 +39,7 @@ LibrePlay, Tracking) que nunca se alineó con el resto.
 1. **12 series (3%) no pueden notificar a nadie.**
    Descontando los heartbeats (InfoInhibitor, Watchdog), son 11
    series ciegas; 2 de ellas están disparadas ahora mismo
-   (12 instancias activas).
+   (11 instancias activas).
    `Watchdog` e `InfoInhibitor` deben seguir sin notificar, pero **sí** tienen que
    llegar a Keep: son la señal de que la ingesta sigue viva.
 
@@ -179,7 +179,7 @@ despiertan a nadie pese a llamarse `page`.
 | `KubeStatefulSetGenerationMismatch` | `warning` | keep |  |
 | `KubeStatefulSetReplicasMismatch` | `warning` | keep |  |
 | `KubeStatefulSetUpdateNotRolledOut` | `warning` | keep |  |
-| `KubeVersionMismatch` | `warning` | keep |  |
+| `KubeVersionMismatch` | `warning` | keep | 1 |
 | `KubeletClientCertificateExpiration` | `critical` | keep |  |
 | `KubeletClientCertificateExpiration` | `warning` | keep |  |
 | `KubeletClientCertificateRenewalErrors` | `warning` | keep |  |
@@ -197,7 +197,7 @@ despiertan a nadie pese a llamarse `page`.
 | alertname | sev | destino hoy | firing |
 |---|---|---|---:|
 | `KubernetesDaemonSetUnavailable` | `warning` | keep |  |
-| `KubernetesDeploymentUnavailable` | `critical` | keep |  |
+| `KubernetesDeploymentUnavailable` | `critical` | keep | 1 |
 | `KubernetesStatefulSetUnavailable` | `critical` | keep |  |
 
 ### LabelGeneration (1)
@@ -255,7 +255,7 @@ despiertan a nadie pese a llamarse `page`.
 | `NodeCPUHighUsage` | `info` | **BLACKHOLE** |  |
 | `NodeClockNotSynchronising` | `warning` | keep |  |
 | `NodeClockSkewDetected` | `warning` | keep |  |
-| `NodeDiskFilling` | `warning` | keep |  |
+| `NodeDiskFilling` | `warning` | keep | 1 |
 | `NodeDiskIOSaturation` | `warning` | keep |  |
 | `NodeDiskNearEviction` | `critical` | keep |  |
 | `NodeDiskPressure` | `critical` | keep |  |
@@ -278,7 +278,7 @@ despiertan a nadie pese a llamarse `page`.
 | `NodeNetworkTransmitErrs` | `warning` | keep |  |
 | `NodeRAIDDegraded` | `critical` | keep |  |
 | `NodeRAIDDiskFailure` | `warning` | keep |  |
-| `NodeRootDiskLowOrFilling` | `critical` | keep |  |
+| `NodeRootDiskLowOrFilling` | `critical` | keep | 1 |
 | `NodeSystemSaturation` | `warning` | keep |  |
 | `NodeSystemSaturationCompute` | `info` | **BLACKHOLE** |  |
 | `NodeSystemdServiceCrashlooping` | `warning` | keep |  |
@@ -289,7 +289,7 @@ despiertan a nadie pese a llamarse `page`.
 
 | alertname | sev | destino hoy | firing |
 |---|---|---|---:|
-| `PostgresSharedBackendsWaiting` | `warning` | keep | 1 |
+| `PostgresSharedBackendsWaiting` | `warning` | keep |  |
 | `PostgresSharedBackupFailed` | `critical` | keep |  |
 | `PostgresSharedBackupMetricMissing` | `critical` | keep |  |
 | `PostgresSharedBackupStale` | `critical` | keep |  |
@@ -384,7 +384,7 @@ despiertan a nadie pese a llamarse `page`.
 | `SynapseRelojAtrasado` | `warning` | keep |  |
 | `SynapseRelojInterrumpida` | `warning` | keep |  |
 | `SynapseRelojParado` | `critical` | keep |  |
-| `SynapseRelojRechazado` | `warning` | keep | 1 |
+| `SynapseRelojRechazado` | `warning` | keep |  |
 | `SynapseRelojSaltaActivo` | `warning` | keep |  |
 | `SynapseRelojSinResultado` | `warning` | keep |  |
 | `SynapseRelojTablaVieja` | `warning` | keep |  |
@@ -429,7 +429,7 @@ despiertan a nadie pese a llamarse `page`.
 | `TrackingIngestionSilent` | `warning` | keep |  |
 | `TrackingPage404Spike` | `critical` | keep |  |
 
-### otros (168 — 3 ciegas)
+### otros (169 — 3 ciegas)
 
 | alertname | sev | destino hoy | firing |
 |---|---|---|---:|
@@ -441,8 +441,8 @@ despiertan a nadie pese a llamarse `page`.
 | `AffiliateAppRestartSpike` | `critical` | keep |  |
 | `AgentGatewayRouteErrorRateHigh` | `warning` | keep |  |
 | `AlertingRulesError` | `warning` | keep |  |
-| `AnalisisPuertaCerrada` | `warning` | keep | 1 |
-| `AnalisisRevisorParado` | `warning` | keep | 9 |
+| `AnalisisPuertaCerrada` | `warning` | keep |  |
+| `AnalisisRevisorParado` | `warning` | keep |  |
 | `AnalisisSinMetricas` | `warning` | keep |  |
 | `AtlassianMcpToolDown` | `critical` | keep |  |
 | `AuroraRcaCoverageAbsent` | `warning` | keep |  |
@@ -460,7 +460,7 @@ despiertan a nadie pese a llamarse `page`.
 | `CIQueueNexusMacQueueStuck` | `warning` | keep |  |
 | `CIQueueSelfHostedJobQueuedTooLong` | `warning` | keep |  |
 | `CIRunnerNoProgress` | `warning` | keep |  |
-| `CPUThrottlingHigh` | `info` | **BLACKHOLE** | 5 |
+| `CPUThrottlingHigh` | `info` | **BLACKHOLE** | 4 |
 | `CertManagerCertificateMetricsMissing` | `critical` | keep |  |
 | `CertificateExpiresSoon` | `warning` | keep |  |
 | `CertificateNotReady` | `critical` | keep |  |
@@ -494,13 +494,14 @@ despiertan a nadie pese a llamarse `page`.
 | `HomeControlPlaneTCPFailing` | `warning` | keep |  |
 | `IndexDBRecordsDrop` | `critical` | keep |  |
 | `InfoInhibitor` | `none` | **BLACKHOLE** | 5 |
-| `K8sCronJobFailed` | `warning` | keep | 1 |
+| `K8sCronJobFailed` | `warning` | keep | 2 |
 | `KeepBackendAbsent` | `critical` | keep |  |
 | `KeepBackendNotSpread` | `warning` | keep |  |
 | `KeepIngestionDown` | `critical` | keep |  |
 | `KeepIngestionSilent` | `warning` | keep |  |
 | `LangfuseClickhousePvcFillingEarly` | `warning` | keep |  |
 | `LitellmNotReady` | `critical` | keep |  |
+| `LlmPodRestartLoop` | `critical` | keep |  |
 | `LlmPoolCapabilityUnavailable` | `critical` | keep |  |
 | `LlmResidentDeploymentUnavailable` | `critical` | keep |  |
 | `LlmResidentScaledToZero` | `critical` | keep |  |
@@ -520,7 +521,7 @@ despiertan a nadie pese a llamarse `page`.
 | `PersistentQueueRunsOutOfSpaceIn12Hours` | `warning` | keep |  |
 | `PersistentQueueRunsOutOfSpaceIn4Hours` | `critical` | keep |  |
 | `PickerSignalsNeverRan` | `warning` | keep |  |
-| `PickerSignalsStale` | `warning` | keep |  |
+| `PickerSignalsStale` | `warning` | keep | 1 |
 | `PlaudDoneWithoutSegments` | `warning` | keep |  |
 | `PlaudMcpPVCFull` | `warning` | keep |  |
 | `PlaudMetricsAbsent` | `warning` | keep |  |
@@ -577,7 +578,7 @@ despiertan a nadie pese a llamarse `page`.
 | `Studio3dJobsStuckWaitingGpu` | `warning` | keep |  |
 | `TooHighCPUUsage` | `critical` | keep |  |
 | `TooHighChurnRate` | `warning` | keep |  |
-| `TooHighChurnRate24h` | `warning` | keep | 1 |
+| `TooHighChurnRate24h` | `warning` | keep |  |
 | `TooHighGoroutineSchedulingLatency` | `critical` | keep |  |
 | `TooHighQueryLoad` | `warning` | keep |  |
 | `TooHighSlowInsertsRate` | `warning` | keep |  |
@@ -588,7 +589,7 @@ despiertan a nadie pese a llamarse `page`.
 | `UPSReplaceBattery` | `critical` | keep |  |
 | `UpdateWatchDailyMissing` | `warning` | keep |  |
 | `UpdateWatchDailyStale` | `warning` | keep |  |
-| `VllmLaneRestartLoop` | `critical` | keep |  |
+| `VllmLaneRestartLoop` | `critical` | keep | 2 |
 | `VmagentRemoteWriteFailing` | `critical` | keep |  |
 | `VminsertVmstorageConnectionIsSaturated` | `warning` | keep |  |
 | `VmsingleIndexdbFillsDiskIn14Days` | `warning` | keep |  |
