@@ -1982,16 +1982,24 @@ spec:
             description: "{{ $labels.namespace }}/{{ $labels.pod }} was OOMKilled and restarted. Check its memory limit vs working set and whether the limit is simply too small."
     - name: pocharlies.llm
       rules:
-        - alert: VllmLaneRestartLoop
+        # INFRA-1650 (28-11): antes se llamaba VllmLaneRestartLoop y fijaba
+        # `component: vllm`, pero el expr no mira el motor: arde con CUALQUIER pod del ns
+        # que reinicie, y en `llm` viven también stt, omnivoice, bge, sugiere o voicelab.
+        # El CRIT-21401 era stt-parakeet dando CUDA OOM y el RCA de Aurora fue a buscar
+        # vLLMs sanos: la etiqueta mandó la investigación al sitio equivocado. Nadie
+        # consume la etiqueta `component` (verificado en keep/ y scripts/), por eso se va.
+        # Crónica que sí aplica a los vLLM, sacada de la description para que no
+        # despiste con los demás: patrón 2026-07-10 — CUDA illegal access bajo carga
+        # multimodal con exit code 0 engañoso; mirar XID en DCGM.
+        - alert: LlmPodRestartLoop
           expr: increase(kube_pod_container_status_restarts_total{namespace="llm"}[1h]) > 2
           for: 5m
           labels:
             severity: critical
             area: llm
-            component: vllm
           annotations:
-            summary: "LLM lane restarting repeatedly"
-            description: "{{ $labels.pod }} (ns llm) restarted {{ $value }} times in 1h — crash-loop de lane (patrón 2026-07-10: CUDA illegal access bajo carga multimodal; exit code 0 engañoso). Ver logs --previous y XID en DCGM; litellm cae a fallbacks 35B mientras tanto."
+            summary: "{{ $labels.pod }} en crash-loop (ns llm)"
+            description: "{{ $labels.pod }} (ns llm) reinició {{ $value }} veces en 1h. Empezar por `kubectl logs -n llm {{ $labels.pod }} --previous`: el ns llm no es sólo vLLM. Si el pod pide GPU (labels gpu.dgx-infra/*), medir antes el hueco del nodo con `free -g` en el Spark — un `CUDA_ERROR_OUT_OF_MEMORY` en `cuDevicePrimaryCtxRetain` es nodo lleno, no motor roto."
 ---
 # Platform-critical signals born from the 2026-07-20 incident: the ubuntu node
 # froze with both postgres-shared instances on it and nothing paged. Pod-level
