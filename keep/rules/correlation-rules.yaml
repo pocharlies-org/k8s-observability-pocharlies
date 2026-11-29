@@ -1313,3 +1313,36 @@ rules:
       cardinalidad (Request enlazada a SC-6644), ampliar el PVC conscientemente, o
       reiniciar vmsingle (los merges de arranque descartan partes temporales: el
       25-11 el df bajó de 90,0G a 83,2G).
+
+  # ---------------------------------------------------------------------------
+  # SKIRM-759 — el barrido de ubicaciones encontró una deriva y la corrigió.
+  #
+  # `shopify-sync-warehouse` (CronJob diario 04:17, plantilla del Job de
+  # `picqer.skirmshop.product.moved`) escribe en Shopify la ubicación preferida
+  # de cada variante. Cuando la fase de eventos no la propagó, el barrido la
+  # corrige y publica `WarehouseLocationDrift` en Alertmanager
+  # (scripts/sync-warehouse-locations.ts, alertDriftFixedBySweep). Sin regla, la
+  # alerta queda registrada y callada (la misma lección de SC-389): lo que se
+  # pide es el Request de la CAUSA —un evento que no se emite o no se entrega—,
+  # no la ubicación, que ya quedó bien.
+  #
+  # Casa por nombre exacto, no por familia: sólo esa alerta lleva el listado de
+  # SKU y los dos valores en su descripción.
+  - ruleName: warehouse-location-drift
+    celQuery: 'name.startsWith("WarehouseLocationDrift")'
+    sqlQuery:
+      sql: "((name like :name_1))"
+      params:
+        name_1: WarehouseLocationDrift%
+    timeframeInSeconds: 3600
+    timeUnit: minutes
+    groupingCriteria: []
+    createOn: any
+    resolveOn: all_resolved
+    incidentPrefix: WHDRIFT
+    incidentNameTemplate: "Ubicación de almacén corregida por el barrido (sin evento)"
+    groupDescription: >-
+      El CronJob skirmshop/shopify-sync-warehouse (diario 04:17) corrigió
+      ubicaciones que no se habían propagado por evento: Picqer y Shopify
+      discrepaban y ganó Picqer. Cada alerta lleva los SKU y los dos valores; el
+      incidente es la causa a arreglar (un evento que no llega), no la ubicación.
