@@ -84,14 +84,31 @@ tests:
         exp_alerts: []
 
   - interval: 1m
-    name: errores de remote-write sostenidos dispara aunque pending sea bajo
+    name: SC-6944 (SCPATH-21426) — un único error de keep-alive reintentado con éxito no dispara
+    # El 29-11 un solo broken pipe (vmagent reenvió el bloque en 1 s, pending 0)
+    # abrió incidente critical con el umbral viejo (> 0). Con > 30 en 10 min no arde.
     input_series:
       - series: 'vmagent_remotewrite_errors_total{pod="vmagent-0"}'
-        values: '0+1x40'
+        values: '0 0 1 1 1 1 1 1 1 1 1x31'
       - series: 'vmagent_remotewrite_pending_data_bytes{pod="vmagent-0"}'
         values: '0x40'
     alert_rule_test:
-      - eval_time: 11m
+      - eval_time: 40m
+        alertname: VmagentRemoteWriteFailing
+        exp_alerts: []
+
+  - interval: 1m
+    name: errores de remote-write sostenidos (vmsingle caído, ~5/min) dispara aunque pending sea bajo
+    input_series:
+      - series: 'vmagent_remotewrite_errors_total{pod="vmagent-0"}'
+        values: '0+5x40'
+      - series: 'vmagent_remotewrite_pending_data_bytes{pod="vmagent-0"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: VmagentRemoteWriteFailing
+        exp_alerts: []
+      - eval_time: 14m
         alertname: VmagentRemoteWriteFailing
         exp_alerts:
           - exp_labels:

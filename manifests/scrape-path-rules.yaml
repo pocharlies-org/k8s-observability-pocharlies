@@ -90,8 +90,18 @@ spec:
           # que la falsa página (staleness 5m + for: 2-3m de las absent()); y
           # mientras arde, inhibe a las que lleven pipeline_blind=true (ver
           # inhibit_rules en alertmanager-config.yaml).
+          # SC-6944 (SCPATH-21426, 29-11): el `> 0` de la rama de errores era el
+          # último falso positivo del grupo — un único broken pipe de keep-alive
+          # (vmagent lo reenvía en 1 s, sin pérdida: pending 0, count(up) plano
+          # en 221) abría incidente critical; medido 2 ventanas de error en 7 d
+          # (26-11 y hoy), y las dos Requests de la misma causa (SC-6655,
+          # SC-6666) eran lo mismo. Con > 30 en 10 min sigue cazando la avería
+          # real: con vmsingle caído el fallo es por bloque (~15.5 blocks/s
+          # medidos en SC-5084) → cientos de errores/min, cruza 30 en <1 s y
+          # con for: 5m arde a los ~6 min; el INFRA-1529 real ni siquiera da
+          # errores (lo caza el backlog).
           expr: |
-            increase(vmagent_remotewrite_errors_total[10m]) > 0
+            increase(vmagent_remotewrite_errors_total[10m]) > 30
             or
             vmagent_remotewrite_pending_data_bytes > 20e6
           for: 5m
