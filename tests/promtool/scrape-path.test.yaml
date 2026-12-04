@@ -178,6 +178,33 @@ tests:
         exp_alerts: []
 
   - interval: 1m
+    name: "INFRA-1639 — la etiqueta url de vmagent (1:http://…) no viaja a la alerta"
+    # v1.143.0 exporta url="<n>:<url>" (showURL) o "<n>:secret-url" (enmascarada):
+    # ninguna es URL válida y Keep rechaza el evento en AlertDto.url → el resolved
+    # se pierde (MON-21004). exp_labels es exacto: si la alerta llevara url, falla.
+    input_series:
+      - series: 'vmagent_remotewrite_pending_data_bytes{pod="vmagent-0", url="1:http://vmsingle.monitoring.svc:8428/api/v1/write"}'
+        values: '150000000x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: VmagentRemoteWriteFailing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              area: monitoring
+              pod: vmagent-0
+            exp_annotations:
+              summary: "vmagent no consigue escribir en vmsingle: errores de remote-write o backlog sostenido"
+              description: >-
+                vmagent acumula errores de remote-write o una cola pendiente
+                (> 20 MB) durante 5 min: el camino se está atascando ANTES de
+                quedarse vacío del todo (ScrapePathGap). Mientras arda, las
+                alertas absent() de servicios están inhibidas (pipeline_blind):
+                no se puede distinguir «servicio caído» de «monitoring ciego».
+                Comprueba vmsingle (memoria/OOM, consultas lentas) y los logs de
+                vmagent en Loki (namespace="monitoring", app="vmagent").
+
+  - interval: 1m
     name: sano — count(up) plano durante 2 h no dispara ScrapePathGap
     input_series:
       - series: 'up{job="j1"}'
