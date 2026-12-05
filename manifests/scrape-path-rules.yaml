@@ -100,10 +100,17 @@ spec:
           # medidos en SC-5084) → cientos de errores/min, cruza 30 en <1 s y
           # con for: 5m arde a los ~6 min; el INFRA-1529 real ni siquiera da
           # errores (lo caza el backlog).
+          # INFRA-1639 (04-12): la etiqueta `url` de las métricas remotewrite de
+          # vmagent NO es una URL — v1.143.0 la exporta como `<n>:<url>` con
+          # -remoteWrite.showURL=true y `<n>:secret-url` sin él (medido en
+          # /metrics del pod vivo). Viaja a la alerta y Keep la rechaza en
+          # AlertDto.url (AnyHttpUrl): "Failed to parse alert" → el resolved se
+          # pierde (MON-21004, SC-6837). La alerta nace sin esa etiqueta; el
+          # umbral y las demás etiquetas no cambian.
           expr: |
-            increase(vmagent_remotewrite_errors_total[10m]) > 30
+            max without (url) (increase(vmagent_remotewrite_errors_total[10m])) > 30
             or
-            vmagent_remotewrite_pending_data_bytes > 20e6
+            max without (url) (vmagent_remotewrite_pending_data_bytes) > 20e6
           for: 5m
           labels:
             severity: critical
