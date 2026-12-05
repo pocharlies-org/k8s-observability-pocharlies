@@ -1,0 +1,69 @@
+# Casos de las 4 ramas de SynapseWorkflowFailed (promtool test rules). `rules` la genera
+# tests/test_synapse_workflow_failed_promtool.py desde la VMRule keep-hub-health.
+# SC-7222: la rama no-crítica del engine exige fallo sin éxito reciente (unless completado).
+# Intervalo 30s: la guarda de scrape exige 60 muestras en 30m (engine) y 20 en 10m (DLQ),
+# así que los eval_time son >= 30m (engine) y >= 10m (DLQ) para que la guarda esté llena.
+rule_files:
+  - synapse-workflow-failed.rules.yaml
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    name: SC-7222 criterio 1 - dos fallos y un completado en la ventana -> no arde
+    input_series:
+      - series: 'synapse_engine_workflow_instance_duration_seconds_count{namespace="synapse", tenant="skirmshop", workflow="skirmshop.k8s.shopify-sync-warehouse", status="failed", impacto="plataforma"}'
+        values: '0x12 1x2 2x60'
+      - series: 'synapse_engine_workflow_instance_duration_seconds_count{namespace="synapse", tenant="skirmshop", workflow="skirmshop.k8s.shopify-sync-warehouse", status="completed", impacto="plataforma"}'
+        values: '0x13 1x58'
+      - series: 'vm_promscrape_active_scrapers'
+        values: '60x71'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: SynapseWorkflowFailed
+        exp_alerts: []
+  - interval: 30s
+    name: SC-7222 criterio 2 - dos fallos sin ningun completado -> arde tras for
+    input_series:
+      - series: 'synapse_engine_workflow_instance_duration_seconds_count{namespace="synapse", tenant="skirmshop", workflow="skirmshop.k8s.shopify-sync-warehouse", status="failed", impacto="plataforma"}'
+        values: '0x12 1x2 2x60'
+      - series: 'synapse_engine_workflow_instance_duration_seconds_count{namespace="synapse", tenant="skirmshop", workflow="skirmshop.k8s.shopify-sync-warehouse", status="completed", impacto="plataforma"}'
+        values: '0x71'
+      - series: 'vm_promscrape_active_scrapers'
+        values: '60x71'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: SynapseWorkflowFailed
+        exp_alerts:
+          - exp_labels: {severity: warning, area: synapse, namespace: synapse, tenant: skirmshop, workflow: skirmshop.k8s.shopify-sync-warehouse}
+            exp_annotations:
+              summary: "Workflow de Synapse fallido: skirmshop.k8s.shopify-sync-warehouse"
+              description: "El engine ha finalizado con error el workflow skirmshop.k8s.shopify-sync-warehouse (tenant skirmshop) al menos dos veces en los últimos 30 minutos. Detalle en la UI de Synapse."
+  - interval: 30s
+    name: criterio 3 - la pata DLQ sigue disparando con un solo dead-letter
+    input_series:
+      - series: 'synapse_dlq_messages_total{namespace="synapse", tenant="skirmshop", workflow="skirmshop.k8s.shopify-sync-warehouse", kind="dead-letter", impacto="plataforma"}'
+        values: '0x22 1x10'
+      - series: 'vm_promscrape_active_scrapers'
+        values: '60x31'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: SynapseWorkflowFailed
+        exp_alerts:
+          - exp_labels: {severity: warning, area: synapse, namespace: synapse, tenant: skirmshop, workflow: skirmshop.k8s.shopify-sync-warehouse, kind: dead-letter}
+            exp_annotations:
+              summary: "Mensajes dead-letter de skirmshop entrando en la red de seguridad"
+              description: "El dlq-monitor drenó mensajes nuevos (dead-letter) en los últimos 10m — dead-letter o routing key sin binding. El detalle está en la tarjeta del ops-explainer y en synapse.dlq_archive."
+  - interval: 30s
+    name: rama critica del engine - un solo fallo negocio-critico sigue paginando (SC-5925)
+    input_series:
+      - series: 'synapse_engine_workflow_instance_duration_seconds_count{namespace="synapse", tenant="skirmshop", workflow="skirmshop.k8s.shopify-sync-warehouse", status="failed", impacto="negocio-critico"}'
+        values: '0x12 1x60'
+      - series: 'vm_promscrape_active_scrapers'
+        values: '60x71'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: SynapseWorkflowFailed
+        exp_alerts:
+          - exp_labels: {severity: critical, area: synapse, namespace: synapse, tenant: skirmshop, workflow: skirmshop.k8s.shopify-sync-warehouse}
+            exp_annotations:
+              summary: "Workflow crítico de negocio fallido: skirmshop.k8s.shopify-sync-warehouse"
+              description: "El engine ha finalizado con error el workflow skirmshop.k8s.shopify-sync-warehouse (tenant skirmshop), declarado de impacto negocio-critico, en los últimos 30 minutos. Detalle en la UI de Synapse; el RCA lo produce Aurora."
