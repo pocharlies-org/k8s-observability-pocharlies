@@ -13,9 +13,11 @@
 # INFRA-1547 (SC-5617, eventos nunca polling): el CronJob */10 pasa a un
 # Deployment-informer de applications.argoproj.io. El push on-sync-resolved de
 # argocd-notifications-cm YA cubre el caso feliz; este informer cubre el push
-# perdido reaccionando al cambio de health/sync de la Application (watch), sin
-# barrer por reloj. Bucle level-triggered: cada evento del watch (o el resync
-# periódico nativo del informer) dispara UNA pasada completa de reconciliación.
+# perdido reaccionando al cambio de health/phase de la Application (watch), sin
+# barrer por reloj. Bucle level-triggered: cada cambio de health o de
+# operationState.phase visto en el watch (o el resync periódico nativo del
+# informer) dispara UNA pasada completa de reconciliación (SC-7360: no cualquier
+# evento — el controller reescribe el status en cada refresh).
 # El CronJob */10 muere en este PR; NO queda CronJob (veredicto INFRA-1547: el
 # informer con resync nativo da la garantía sin un reloj aparte). El resync
 # (RESYNC_SECONDS, 15 min por defecto) es la red del informer para los incidents
@@ -349,13 +351,41 @@ data:
 
         print(f"resolved emitidos: {replayed} | incidents resueltos: {resolved}", flush=True)
 
+    def health_changed(line, seen):
+        """True si el evento cambia lo único que decide una pasada: health o phase.
+
+        SC-7360: el application-controller reescribe el status de cada app en cada
+        refresh (reconciledAt, resources…), así que «cualquier evento» era una pasada
+        cada ~3 s — dos consultas de ~1,1 s sobre lastalert en postgres-shared sin
+        parar. `seen` (app -> (health, phase)) sobrevive a los relanzamientos del
+        stream: el re-listado ADDED solo dispara si algo cambió mientras tanto.
+        """
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            return True  # evento ilegible: mejor una pasada de más que perder uno
+        obj = ev.get("object") or {}
+        name = (obj.get("metadata") or {}).get("name")
+        if ev.get("type") not in ("ADDED", "MODIFIED", "DELETED") or not name:
+            return True  # ERROR (410 Gone…) o sin nombre: reconciliar
+        status = obj.get("status") or {}
+        key = None if ev["type"] == "DELETED" else (
+            (status.get("health") or {}).get("status"),
+            (status.get("operationState") or {}).get("phase"),
+        )
+        if name in seen and seen[name] == key:
+            return False
+        seen[name] = key
+        return True
+
     def watch_thread():
-        # Solo alimenta el disparo: cualquier evento del watch de Applications marca
-        # cambio. El estado real se lee fresco en reconcile_once (live_app + Keep);
-        # el watch es el evento, no la foto. Sin resourceVersion: al relanzar vuelve
-        # a listar el estado inicial (ADDED), que también dispara pasada.
+        # Solo alimenta el disparo: un cambio de health/phase de una Application
+        # marca cambio. El estado real se lee fresco en reconcile_once (live_app +
+        # Keep); el watch es el evento, no la foto. Sin resourceVersion: al relanzar
+        # vuelve a listar (ADDED); health_changed descarta lo que no cambió.
         url = (f"{K8S}/apis/argoproj.io/v1alpha1/namespaces/{ARGOCD_NS}"
                f"/applications?watch=true")
+        seen = {}
         while True:
             try:
                 req = urllib.request.Request(url, headers={"Authorization": f"Bearer {K8S_TOKEN}"})
@@ -364,7 +394,7 @@ data:
                 # real sigue disparando pasada al instante.
                 with urllib.request.urlopen(req, timeout=RESYNC, context=K8S_CTX) as r:
                     for line in r:
-                        if line.strip():
+                        if line.strip() and health_changed(line, seen):
                             changed.set()
             except Exception as e:
                 print(f"watch de Applications cayó ({e}); relanzo", file=sys.stderr)
@@ -412,6 +442,10 @@ spec:
       labels:
         app.kubernetes.io/name: keep
         app.kubernetes.io/component: argocd-reconciler
+      annotations:
+        # reconcile.py se lee una vez al arrancar: cambia este valor con cada cambio
+        # del script para que el rollout lo cargue (un ConfigMap nuevo no reinicia).
+        keep.e-dani.com/reconcile-rev: SC-7360
     spec:
       serviceAccountName: keepsvc-argocd-reconciler
       automountServiceAccountToken: true

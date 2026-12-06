@@ -30,7 +30,7 @@ resources:
   - keep/maintenance/stale-reaper.yaml
   # SC-5269 / INFRA-1547: red de seguridad de las alertas ArgoCD→Keep como
   # Deployment-informer de applications.argoproj.io (reacciona al cambio de
-  # health/sync; el push de notifications cubre el caso feliz y el informer el push
+  # health/phase; el push de notifications cubre el caso feliz y el informer el push
   # perdido, sin CronJob — veredicto INFRA-1547). Una recuperación sin sync nuevo
   # dejaba el incidente firing para siempre (segunda ruta de SC-5203).
   - keep/maintenance/argocd-reconciler.yaml
