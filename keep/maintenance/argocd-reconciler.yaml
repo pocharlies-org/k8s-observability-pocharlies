@@ -13,7 +13,7 @@
 # INFRA-1547 (SC-5617, eventos nunca polling): el CronJob */10 pasa a un
 # Deployment-informer de applications.argoproj.io. El push on-sync-resolved de
 # argocd-notifications-cm YA cubre el caso feliz; este informer cubre el push
-# perdido reaccionando al cambio de health/sync de la Application (watch), sin
+# perdido reaccionando al cambio de health/phase de la Application (watch), sin
 # barrer por reloj. Bucle level-triggered: cada cambio de health o de
 # operationState.phase visto en el watch (o el resync periódico nativo del
 # informer) dispara UNA pasada completa de reconciliación (SC-7360: no cualquier
