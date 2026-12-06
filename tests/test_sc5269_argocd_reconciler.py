@@ -172,6 +172,26 @@ class TestManifiesto(unittest.TestCase):
         self.assertIn("applications?watch=true", src)
         self.assertIn("changed.wait(RESYNC)", src)
 
+    def test_watch_solo_dispara_si_cambia_health_o_phase(self):
+        """SC-7360: un refresh del controller (status reescrito sin cambio de
+        health/phase) no dispara pasada; un cambio real, un borrado o un ERROR sí."""
+        import json as _j
+
+        def ev(t, name, health="Healthy", phase="Succeeded", extra=None):
+            st = {"health": {"status": health}, "operationState": {"phase": phase},
+                  "reconciledAt": extra}
+            return _j.dumps({"type": t, "object": {"metadata": {"name": name}, "status": st}})
+
+        seen = {}
+        self.assertTrue(G.health_changed(ev("ADDED", "a"), seen))
+        self.assertFalse(G.health_changed(ev("MODIFIED", "a", extra="t2"), seen))
+        self.assertFalse(G.health_changed(ev("ADDED", "a", extra="t3"), seen))  # re-listado
+        self.assertTrue(G.health_changed(ev("MODIFIED", "a", health="Degraded"), seen))
+        self.assertTrue(G.health_changed(ev("MODIFIED", "a", health="Degraded", phase="Failed"), seen))
+        self.assertTrue(G.health_changed(ev("DELETED", "a"), seen))
+        self.assertTrue(G.health_changed('{"type": "ERROR", "object": {"code": 410}}', seen))
+        self.assertTrue(G.health_changed("no-json", seen))
+
 
 class TestComportamiento(unittest.TestCase):
     def test_app_sana_degraded_resolved(self):
