@@ -164,6 +164,16 @@ spec:
       tolerations:
         - { key: role, operator: Equal, value: edge, effect: NoSchedule }
         - { key: pool, operator: Equal, value: dev, effect: PreferNoSchedule }
+        # SC-7217: ks5-cp-1/2/3 llevan node-role.kubernetes.io/control-plane:NoSchedule desde
+        # SC-6096, y el DS debe declararla: el controlador calcula desired/misscheduled con las
+        # toleraciones del TEMPLATE, no con las del pod. Sin ella los 3 pods que ya vivían ahí
+        # (anteriores al taint) cuentan numberMisscheduled=3 y vmalert dispara
+        # KubeDaemonSetRolloutStuck (regla kubernetes-apps: number_misscheduled != 0) ->
+        # incidente Keep «Workloads degradados en monitoring». Kyverno
+        # control-plane-toleration-allowlist (SC-6096) ya inyecta esta toleración en admisión a
+        # todo pod de DaemonSet, pero eso no arregla el spec: el alerta no se va sin declararla
+        # aquí. Sin ella, cualquier roll de este DS deja los 3 pods de plano de control Pending.
+        - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
       containers:
         - name: exporter
           image: harbor.e-dani.com/homelab/dgx-node-metrics:container-name-cache-20260727-d3549ebf@sha256:a4d9a51116ab97cbaf873444c6313d972ae2049e811314551ee79ffa94fa87cc
