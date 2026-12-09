@@ -1,0 +1,65 @@
+# Casos de la VMRule pocharlies-orca-avisos (promtool test rules, SC-7590).
+# Las series las empuja el supervisor de x86-host-runtime (libexec/company_orca_outbox.py) al encolar y al
+# drenar — por evento, nunca por timer — de ahí que el caso «sin serie» exista a propósito: sin eventos la
+# serie envejece y la ventana [30m] de la regla es el puente; pasada la ventana, no casa (ceguera aceptada,
+# documentada en el manifiesto). Las anotaciones esperadas son las de la VMRule.
+rule_files:
+- orca-avisos.rules.yaml
+evaluation_interval: 1m
+tests:
+- interval: 1m
+  name: outbox vacío (el drenaje del último evento lo dejó a 0) -> no salta nada
+  input_series:
+  - series: orca_avisos_mas_antiguo_segundos
+    values: 0x20
+  alert_rule_test:
+  - eval_time: 20m
+    alertname: OrcaAvisosPendientesAntiguos
+    exp_alerts: []
+- interval: 1m
+  name: aviso en cola cruzando los 30 min (evento cada 1 min, el caso del 08-12) -> salta tras el `for`
+  input_series:
+  - series: orca_avisos_mas_antiguo_segundos
+    values: '120+60x30'
+  alert_rule_test:
+  - eval_time: 33m
+    alertname: OrcaAvisosPendientesAntiguos
+    exp_alerts: []
+  - eval_time: 35m
+    alertname: OrcaAvisosPendientesAntiguos
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        area: compania
+      exp_annotations:
+        summary: "un aviso del supervisor a los items enlazados de Orca lleva m\xE1s de 30 min en el outbox sin entregar"
+        description: >-
+          El outbox durable del supervisor (libexec/company_orca_outbox.py, ~/.company/jira-trigger/orca-outbox.json en el x86) guarda los avisos que la fachada de orca-atlantic-0 no entregó y los reenvía con el siguiente evento. El más antiguo pasa de 30 min: la fachada o el runtime de Orca siguen sin contestar. Comprobación de 1 minuto: `cat ~/.company/jira-trigger/orca-outbox.json` en el x86 (nº de entradas y `creado` del más viejo) y `journalctl -u x86-host-runtime-jira-epic-trigger | grep orca-outbox | tail` (el log del drenaje dice por qué sigue esperando); el estado de la fachada, en el pod orca-atlantic-0 (ns paseo).
+- interval: 1m
+  name: avisos pendientes pero jóvenes (la fachada tardó 10 min y ya drena) -> no salta
+  input_series:
+  - series: orca_avisos_mas_antiguo_segundos
+    values: '60+60x15'
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: OrcaAvisosPendientesAntiguos
+    exp_alerts: []
+- interval: 1m
+  name: drenado (la serie vuelve a 0) -> linger aceptado mientras la ventana ve la lectura alta, y se apaga después
+  input_series:
+  - series: orca_avisos_mas_antiguo_segundos
+    values: '1860x10 0x40'
+  alert_rule_test:
+  - eval_time: 12m
+    alertname: OrcaAvisosPendientesAntiguos
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        area: compania
+      exp_annotations:
+        summary: "un aviso del supervisor a los items enlazados de Orca lleva m\xE1s de 30 min en el outbox sin entregar"
+        description: >-
+          El outbox durable del supervisor (libexec/company_orca_outbox.py, ~/.company/jira-trigger/orca-outbox.json en el x86) guarda los avisos que la fachada de orca-atlantic-0 no entregó y los reenvía con el siguiente evento. El más antiguo pasa de 30 min: la fachada o el runtime de Orca siguen sin contestar. Comprobación de 1 minuto: `cat ~/.company/jira-trigger/orca-outbox.json` en el x86 (nº de entradas y `creado` del más viejo) y `journalctl -u x86-host-runtime-jira-epic-trigger | grep orca-outbox | tail` (el log del drenaje dice por qué sigue esperando); el estado de la fachada, en el pod orca-atlantic-0 (ns paseo).
+  - eval_time: 45m
+    alertname: OrcaAvisosPendientesAntiguos
+    exp_alerts: []
