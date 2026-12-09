@@ -45,7 +45,7 @@ spec:
         - { key: pool, operator: Equal, value: dev, effect: PreferNoSchedule }
       containers:
         - name: exporter
-          image: harbor.e-dani.com/homelab/dgx-node-metrics:container-name-cache-20260727-d3549ebf@sha256:a4d9a51116ab97cbaf873444c6313d972ae2049e811314551ee79ffa94fa87cc
+          image: harbor.e-dani.com/homelab/dgx-node-metrics:ci-9a40388ed00ad9e9b346ec9bb42e3cd1593a1eff-1@sha256:d922568357c77f542dd59c379da8164b8d61faee6fdfaf6daa45cce67cdda851
           ports:
             - { containerPort: 9108, name: metrics }
           env:
@@ -167,7 +167,7 @@ spec:
         - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
       containers:
         - name: exporter
-          image: harbor.e-dani.com/homelab/dgx-node-metrics:container-name-cache-20260727-d3549ebf@sha256:a4d9a51116ab97cbaf873444c6313d972ae2049e811314551ee79ffa94fa87cc
+          image: harbor.e-dani.com/homelab/dgx-node-metrics:ci-9a40388ed00ad9e9b346ec9bb42e3cd1593a1eff-1@sha256:d922568357c77f542dd59c379da8164b8d61faee6fdfaf6daa45cce67cdda851
           ports:
             - { containerPort: 9108, name: metrics }
           env:
