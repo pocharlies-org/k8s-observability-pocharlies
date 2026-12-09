@@ -1,0 +1,54 @@
+# SC-7590 (Dani, 09-12) — avisos del supervisor a los items enlazados de Orca atascados en el outbox.
+#
+# Fuente: `orca_avisos_pendientes` y `orca_avisos_mas_antiguo_segundos` que empuja el supervisor de
+# x86-host-runtime-pocharlies (libexec/company_orca_outbox.py) a https://vm.lan.e-dani.com/api/v1/import/prometheus
+# — el mismo destino que las sondas de mac-build (manifests/mac-build-disk-rules.yaml): push, no scrape.
+#
+# La ocurrencia que la motiva: el 08-12 la fachada de orca-atlantic-0 estuvo sin contestar de 12:55 a 22:07Z y el
+# supervisor perdió 345 avisos a los items enlazados con PRs, tickets de Jira y apps de ArgoCD — lo que fallaba se
+# quedaba solo en el log. Con el outbox durable (SC-7590) el aviso ya no se pierde, pero puede quedarse en cola:
+# esta regla es la ventana de que eso no pase desapercibido.
+#
+# Por qué `max_over_time(...[30m])` y no la serie a pelo: el empujo es POR EVENTO (regla de la casa «todo por
+# eventos, nunca polling», Dani 15-11 SC-5617) — al encolar y al drenar, nunca por timer. Con la fachada caída los
+# eventos del supervisor siguen llegando (cada webhook drena y empuja) y la serie está fresca; en una franja sin
+# ningún evento la serie envejecería y la alerta callaría: la ventana de 30 min puentea ese hueco. Coste aceptado:
+# tras un drenaje feliz la alerta puede quedar encendida hasta ~30 min más (la ventana aún ve la lectura alta);
+# es WARNING y describe una condición que fue cierta en esa ventana.
+#
+# Ceguera conocida (aceptada, misma lógica que SC-5609 con las sondas de mac-build): si el supervisor entero está
+# caído no hay empujos y esta regla no casa; eso lo ve quien ve al supervisor (pod x86-host-runtime), no esta señal.
+#
+# Enrutado: el catch-all `receiver: keep` de Alertmanager la entrega a Keep (sin ruta nueva por alertname).
+# Para que Keep la convierta en Request haría falta una regla de correlación en
+# keep/rules/correlation-rules.yaml (familia propia, o sumarla a la grande); con WARNING y el outbox reintentando solo
+# se deja fuera del incidente a propósito — si Dani quiere Request, se añade ahí su celQuery.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: pocharlies-orca-avisos
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: supervisor
+    app.kubernetes.io/component: alerting
+spec:
+  groups:
+    - name: pocharlies.orca-avisos
+      rules:
+        - alert: OrcaAvisosPendientesAntiguos
+          expr: |
+            max_over_time(orca_avisos_mas_antiguo_segundos[30m]) > 1800
+          for: 5m
+          labels:
+            severity: warning
+            area: compania
+          annotations:
+            summary: "un aviso del supervisor a los items enlazados de Orca lleva más de 30 min en el outbox sin entregar"
+            description: >-
+              El outbox durable del supervisor (libexec/company_orca_outbox.py,
+              ~/.company/jira-trigger/orca-outbox.json en el x86) guarda los avisos que la fachada de
+              orca-atlantic-0 no entregó y los reenvía con el siguiente evento. El más antiguo pasa de 30 min:
+              la fachada o el runtime de Orca siguen sin contestar. Comprobación de 1 minuto:
+              `cat ~/.company/jira-trigger/orca-outbox.json` en el x86 (nº de entradas y `creado` del más viejo)
+              y `journalctl -u x86-host-runtime-jira-epic-trigger | grep orca-outbox | tail` (el log del drenaje
+              dice por qué sigue esperando); el estado de la fachada, en el pod orca-atlantic-0 (ns paseo).

@@ -124,6 +124,9 @@ resources:
   # índice, días-hasta-llenado y tasa de series nuevas), WARNING días antes de la
   # crítica de disco del chart. Umbrales calibrados con el histórico del 11-24/25.
   - manifests/vmsingle-cardinality-rules.yaml
+  # SC-7590 (09-12): avisos del supervisor a los items enlazados de Orca atascados > 30 min en el outbox
+  # durable (push por evento desde x86-host-runtime, libexec/company_orca_outbox.py).
+  - manifests/orca-avisos-rules.yaml
 
 # Las reglas de correlación se montan como fichero en el Job que las aplica, en
 # vez de duplicarse inline: keep/rules/correlation-rules.yaml sigue siendo la
