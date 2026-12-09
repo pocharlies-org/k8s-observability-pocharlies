@@ -55,27 +55,18 @@ spec:
             - { name: NVIDIA_DRIVER_CAPABILITIES, value: "utility" }
             - { name: PORT, value: "9108" }
             - { name: DOCKER_SOCKET, value: "/host-run/docker.sock" }
-          # 2026-09-29 (ops/sre): 192Mi era el pico REAL del cgroup, no un techo
-          # holgado -- container_memory_max_usage_bytes marco 192.3 MiB en
-          # nvidia-dgx. Con el limite clavado en el uso normal el exporter se mata
-          # a si mismo: 156/115/49 OOMKills (exit 137) en los 3 nodos GPU. Es
-          # privileged + hostPID y lee /proc, journal y el socket de containerd del
-          # host; ese page cache cuenta contra el limit y se dispara al enumerar
-          # procesos GPU mientras se carga un modelo grande (los 2 OOM de las
-          # 17:58Z coincidieron con el load del head qwen38). Cada muerte deja al
-          # vmagent sin target -> TargetDown + TooManyScrapeErrors + TooManyLogs.
-          # Doble de techo = margen medido, no parche de sintoma.
-          # 2026-11-18 (it, SC-5889): el techo de 384Mi VOLVIO a clavarse. El 17-18/11
-          # container_memory_max_usage_bytes marco 384.0/384.0/383.9 MiB (clipped) en
-          # nvidia-dgx/gx10-ec3d/dgx3 y siguieron los OOMKills (48/89/6 restarts). Cada
-          # muerte reabre el incidente Keep «Monitorización degradada» (regla
-          # TooManyScrapeErrors: increase(vm_promscrape_scrapes_failed_total[5m])>0
-          # for 15m). Otro doble = 768Mi; el page cache del enumerado crece con el
-          # techo, asi que el pico medido siempre clava el limit -- lo que corta el
-          # OOM es margen por encima del pico, no el valor exacto.
+          # Lo que llena el limit no es page cache sino nvidia-smi colgados (DGX-2131, medido 09-12; los
+          # 192 -> 384 -> 768Mi de 29-09 y SC-5889 se leyeron como cache). Con el driver sin memoria cada
+          # nvidia-smi se queda en el kernel sin poder morir: el timeout de 3 s no lo suelta (subprocess.run
+          # espera al hijo tras matarlo) y cada scrape de 5 s deja otro, 20,6 MiB de anon cada uno sobre los
+          # 23,4 del python. Volcado del OOM de dgx3 a las 10:58:03Z: 36 nvidia-smi + python = 768 MiB.
+          # Atascos medidos: dgx3 09-12 10:55:00-10:58:44Z (225 s, el peor) y nvidia-dgx 08-12 20:11-20:14Z
+          # (pico 589 MiB). El limit fija cuanto atasco aguanta: 23,4 + 20,6 x 57 scrapes = 1198Mi cubre el
+          # peor medido (45 scrapes) y un minuto mas. Uno mas largo lo vuelve a matar: lo que lo acota es no
+          # lanzar otro nvidia-smi mientras uno sigue colgado, en el exporter.
           resources:
             requests: { cpu: 10m, memory: 64Mi }
-            limits: { memory: 768Mi }
+            limits: { memory: 1198Mi }
           # privileged: nsenter into PID 1 for live host systemd state needs
           # it — caps+seccomp+apparmor unconfined are NOT enough for setns into
           # the host mount ns (standard node-agent reality). Decision 2026-06-11,
