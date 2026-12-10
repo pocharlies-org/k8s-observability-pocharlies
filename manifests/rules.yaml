@@ -3071,21 +3071,6 @@ spec:
               El supervisor lleva 25 min sin poder publicar en RabbitMQ (`synapse_adapter_company`, API de gestión
               :15672): el engine no recibe los disparos. Mirar `kubectl logs -n paseo company-0 -c supervisor | grep
               publicó` (el 14-11 era un 401 «Not management user»: el usuario necesita el tag management).
-        - alert: CompaniaPreguntasSinEntregar
-          expr: |
-            sum(increase(company_canal_total{job="company-supervisor",canal="hermes",resultado="fallo"}[30m])) > 0
-            unless sum(increase(company_canal_total{job="company-supervisor",canal="hermes",resultado="ok"}[30m])) > 0
-          for: 15m
-          labels:
-            severity: critical
-            area: compania
-            component: company-hermes
-          annotations:
-            summary: "Compañía: las preguntas a Dani no llegan a Telegram"
-            description: >-
-              Hermes no confirma «delivered» de ninguna pregunta de la compañía en 45 min (POST
-              hermes-api.hermes:8642/p/secretaria/api/preguntas-dani). Mirar `kubectl logs -n paseo company-0 -c
-              supervisor | grep secretaria` (el 14-11 era la NetworkPolicy hermes-api-allow-clients sin el pod company).
         - alert: ClaudeKeySinCuentas
           # LiteLLM cuenta `empty` cuando una key con política (o la lista `compania`) se queda sin cuenta de Claude: el
           # cliente recibe 429 «No deployments available». Ráfagas cortas (todas al salto) caben en el `for`.

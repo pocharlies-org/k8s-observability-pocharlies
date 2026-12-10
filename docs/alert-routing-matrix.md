@@ -467,7 +467,6 @@ despiertan a nadie pese a llamarse `page`.
 | `ClaudeCuentasRenovarFallo` | `warning` | keep |  |
 | `ClaudeKeySinCuentas` | `warning` | keep |  |
 | `ClaudeRcStatusMemoryHeadroomLow` | `warning` | keep |  |
-| `CompaniaPreguntasSinEntregar` | `critical` | keep |  |
 | `CompaniaSupervisorSinMetricas` | `critical` | keep |  |
 | `CompaniaSynapseSinPublicar` | `critical` | keep |  |
 | `CompanyContainerRestart` | `warning` | keep |  |

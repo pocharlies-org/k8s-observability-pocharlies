@@ -51,22 +51,6 @@ tests:
         alertname: CompaniaSynapseSinPublicar
         exp_alerts: []
   - interval: 1m
-    name: hermes refused (el 14-11) -> salta pasados ~45 min
-    input_series:
-      - series: 'company_canal_total{job="company-supervisor",canal="hermes",resultado="fallo"}'
-        values: '0+5x60'
-    alert_rule_test:
-      - eval_time: 12m
-        alertname: CompaniaPreguntasSinEntregar
-        exp_alerts: []
-      - eval_time: 50m
-        alertname: CompaniaPreguntasSinEntregar
-        exp_alerts:
-          - exp_labels: {severity: critical, area: compania, component: company-hermes}
-            exp_annotations:
-              summary: "Compañía: las preguntas a Dani no llegan a Telegram"
-              description: "Hermes no confirma «delivered» de ninguna pregunta de la compañía en 45 min (POST hermes-api.hermes:8642/p/secretaria/api/preguntas-dani). Mirar `kubectl logs -n paseo company-0 -c supervisor | grep secretaria` (el 14-11 era la NetworkPolicy hermes-api-allow-clients sin el pod company)."
-  - interval: 1m
     name: una key sin cuentas sostenida -> salta; una ráfaga corta no
     input_series:
       - series: 'litellm_claude_account_stats_total{contador="empty",pod="litellm-a"}'
