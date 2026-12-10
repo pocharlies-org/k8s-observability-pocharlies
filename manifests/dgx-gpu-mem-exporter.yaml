@@ -243,6 +243,12 @@ spec:
       # this metric. Five-second samples bound its reaction time.
       interval: 5s
       scrapeTimeout: 4s
+      # DGX-2131: when another reader holds the exporter's single nvidia-smi, the
+      # scrape repeats the last GPU sample stamped with its original query time
+      # (dgx-infra exporter.py). The arbiter measures freshness with timestamp(),
+      # so that stamp must be kept; vmagent ignores it by default. Series without
+      # an explicit stamp still get the scrape time.
+      honorTimestamps: true
       # keep the exporter's own labels (node, index, container=GPU-proc) instead of
       # the scrape's target labels overwriting them (e.g. container=exporter).
       honorLabels: true
