@@ -3606,3 +3606,50 @@ spec:
               CPU usage at {{ $labels.node }} ({{ $labels.instance }}) has been
               above 90% for the last 15 minutes, is currently at
               {{ printf "%.2f" $value }}%.
+---
+# INFRA-1728 (11-12-2026): la replica sincrona de postgres-shared se fue del
+# nodo y la base compartida dejo de aceptar escrituras durante su recuperacion,
+# sin que nada avisara. El exporter CNPG ya publicaba la cuenta
+# (cnpg_collector_sync_replicas con la etiqueta value=expected|observed|max;
+# medido en vivo ese dia: expected 1, observed 1, max 0) y ninguna regla la
+# usaba. Esta es la alerta que CNPG propone en su documentacion de replicacion
+# sincrona, tal cual: observed < expected.
+#
+# No sustituye a la causa (INFRA-1732: por que dataDurability: preferred no
+# retiro el standby ausente de synchronous_standby_names): esto solo garantiza
+# que la proxima vez alguien se entere a tiempo.
+#
+# Si el scrape del exporter se cae entero (todas las conexiones agotadas) las
+# series desaparecen y esta regla calla: el agujero lo cubren
+# VmagentScrapePoolDowntime y los backends de postgres-shared, no esta alerta.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: postgres-sync-replication
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/component: alerting
+spec:
+  groups:
+    - name: pocharlies.postgres-sync
+      rules:
+        - alert: SynchronousReplicationDegraded
+          expr: |
+            cnpg_collector_sync_replicas{namespace="databases", value="observed"}
+            < ignoring(value)
+            cnpg_collector_sync_replicas{namespace="databases", value="expected"}
+          for: 1m
+          labels:
+            severity: warning
+            area: database
+            component: postgres-shared
+          annotations:
+            summary: "postgres-shared replica en modo sincrono degradado ({{ $value }} en lugar de las esperadas)"
+            description: >-
+              El exporter CNPG ve cnpg_collector_sync_replicas{value="observed"}
+              por debajo de las esperadas (value="expected") para
+              postgres-shared. Con synchronous_commit=on y un standby ausente de
+              synchronous_standby_names, cada COMMIT de la base compartida
+              espera: el 11-12-2026 eso dejo 114-116 backends en SyncRep y tumbo
+              dgx-dashboard, LiteLLM y el SSO. Mira pg_stat_replication y
+              pg_stat_activity en el primario (postgres-shared-nvme-2).

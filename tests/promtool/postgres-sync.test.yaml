@@ -1,0 +1,50 @@
+# INFRA-1728: SynchronousReplicationDegraded solo arde si observed < expected.
+rule_files:
+  - postgres-sync.rules.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    name: "standby sincrono streaming (observed 1, expected 1) - silencio"
+    input_series:
+      - series: 'cnpg_collector_sync_replicas{namespace="databases", value="observed", job="databases/postgres-shared"}'
+        values: '1x5'
+      - series: 'cnpg_collector_sync_replicas{namespace="databases", value="expected", job="databases/postgres-shared"}'
+        values: '1x5'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: SynchronousReplicationDegraded
+        exp_alerts: []
+  - interval: 1m
+    name: "el standby desaparecio (observed 0) - dispara tras el for de 1 min"
+    input_series:
+      - series: 'cnpg_collector_sync_replicas{namespace="databases", value="observed", job="databases/postgres-shared"}'
+        values: '0x5'
+      - series: 'cnpg_collector_sync_replicas{namespace="databases", value="expected", job="databases/postgres-shared"}'
+        values: '1x5'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: SynchronousReplicationDegraded
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: SynchronousReplicationDegraded
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              area: database
+              component: postgres-shared
+              namespace: databases
+              job: databases/postgres-shared
+            exp_annotations:
+              summary: "postgres-shared replica en modo sincrono degradado (0 en lugar de las esperadas)"
+              description: "El exporter CNPG ve cnpg_collector_sync_replicas{value=\"observed\"} por debajo de las esperadas (value=\"expected\") para postgres-shared. Con synchronous_commit=on y un standby ausente de synchronous_standby_names, cada COMMIT de la base compartida espera: el 11-12-2026 eso dejo 114-116 backends en SyncRep y tumbo dgx-dashboard, LiteLLM y el SSO. Mira pg_stat_replication y pg_stat_activity en el primario (postgres-shared-nvme-2)."
+  - interval: 1m
+    name: "mas replicas sincronas de las pedidas - silencio"
+    input_series:
+      - series: 'cnpg_collector_sync_replicas{namespace="databases", value="observed", job="databases/postgres-shared"}'
+        values: '2x5'
+      - series: 'cnpg_collector_sync_replicas{namespace="databases", value="expected", job="databases/postgres-shared"}'
+        values: '1x5'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: SynchronousReplicationDegraded
+        exp_alerts: []
