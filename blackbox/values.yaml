@@ -60,8 +60,20 @@ config:
       tcp:
         preferred_ip_protocol: ip4
 
-nodeSelector:
-  node-pool: ks5-nvme
+# SC-7728: fuera del node-pool ks5-nvme (los 3 control-plane) y del host en DiskPressure.
+# El exporter no necesita ese pool: sin nodeSelector el scheduler lo coloca en cualquier
+# nodo sano. La nodeAffinity excluye ks5-cp-3 (DiskPressure desde 09:56Z) porque
+# `tolerations: Exists` tolera su taint disk-pressure y el scheduler puntúa CPU/mem, no
+# disco, así que sin esta exclusión aún podría aterrizar ahí y repetir el bucle de evictions.
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: NotIn
+              values:
+                - ks5-cp-3
 
 tolerations:
   - operator: Exists
