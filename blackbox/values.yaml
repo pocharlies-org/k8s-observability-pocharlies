@@ -60,11 +60,11 @@ config:
       tcp:
         preferred_ip_protocol: ip4
 
-# SC-7728: fuera del node-pool ks5-nvme (los 3 control-plane) y del host en DiskPressure.
-# El exporter no necesita ese pool: sin nodeSelector el scheduler lo coloca en cualquier
-# nodo sano. La nodeAffinity excluye ks5-cp-3 (DiskPressure desde 09:56Z) porque
-# `tolerations: Exists` tolera su taint disk-pressure y el scheduler puntúa CPU/mem, no
-# disco, así que sin esta exclusión aún podría aterrizar ahí y repetir el bucle de evictions.
+# SC-7728: el pool ks5-nvme es el sitio conocido bueno — en garagepi-oficina las sondas fallan
+# (resuelve mal contra CoreDNS, medido 12-12 12:45Z); ks5-cp-3 sigue excluido por DiskPressure.
+nodeSelector:
+  node-pool: ks5-nvme
+
 affinity:
   nodeAffinity:
     requiredDuringSchedulingIgnoredDuringExecution:
