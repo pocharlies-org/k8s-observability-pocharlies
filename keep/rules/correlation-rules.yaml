@@ -116,6 +116,25 @@ rules:
       la keep-causa de ops-watch distingue qué workload está degradado (INFRA-1264,
       patrón INFRA-1187).
 
+      REGLA DE INTERVENCIÓN TÉRMICA (SC-7726). El GB10 de los Sparks hard-halta
+      entre 95 y 97 °C en la zona acpitz, y el halt tumba los DaemonSets del
+      gpu-operator: si hay a la vez un incidente de la regla spark-thermal-halt
+      en el mismo nodo, ESTE incidente workload-degraded es ESPERADO — falla el
+      nodo, no el workload; no depures container-toolkit/device-plugin/dcgm, el
+      nodo se recupera solo al arrancar. Umbrales sobre
+      node_thermal_zone_temp{type="acpitz"} del exporter del nodo:
+      - < 93 °C: se deja correr la carga (residente llm-tp y leases del árbitro
+        gpu-arbiter-state, ns comfyui).
+      - ≥ 93 °C sostenidos (dispara Gx10ThermalHaltImminent, dgx-infra): no meter
+        carga GPU nueva y comprobar el cap: `systemctl is-active
+        dgxN-gpu-clock-cap` (activo = decisión de Dani del 24-11, no se toca).
+      - ≥ 95 °C (banda de halt): parar carga — liberar los leases exclusivos
+        (tts-lab/creative) del árbitro; el residente llm-tp no se aparca sin
+        decisión de Dani (DGX-1317).
+      Bajar el cap de reloj o cambiar temporizadores térmicos es decisión de Dani
+      (SC-5385): prohibido por iniciativa propia. Causa medida por nodo, en
+      SC-7313 (nvidia-dgx, 95,5 °C) y SC-7488 (dgx3, 96,4 °C).
+
   - ruleName: llm-plane
     incidentPrefix: LLM
     # SparkGpuClockStuckLow (SC-5101): el 08-11 dgx3 estuvo ~14 h a 617 MHz con carga y no
