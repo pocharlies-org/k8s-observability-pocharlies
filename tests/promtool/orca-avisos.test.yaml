@@ -8,6 +8,27 @@ rule_files:
 evaluation_interval: 1m
 tests:
 - interval: 1m
+  name: Home solo avisa por encima de cinco minutos y se resuelve al vaciarse
+  input_series:
+  - series: orca_home_espera_humana_segundos
+    values: '300 301 0'
+  alert_rule_test:
+  - eval_time: 0m
+    alertname: OrcaHomeMensajeHumanoEnEspera
+    exp_alerts: []
+  - eval_time: 1m
+    alertname: OrcaHomeMensajeHumanoEnEspera
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        area: compania
+      exp_annotations:
+        summary: "Un mensaje humano lleva más de cinco minutos en Home de Orca"
+        description: "Revisar el turno y la cola de Home. Dar prioridad a la persona sin cancelar operaciones activas."
+  - eval_time: 2m
+    alertname: OrcaHomeMensajeHumanoEnEspera
+    exp_alerts: []
+- interval: 1m
   name: outbox vacío (el drenaje del último evento lo dejó a 0) -> no salta nada
   input_series:
   - series: orca_avisos_mas_antiguo_segundos

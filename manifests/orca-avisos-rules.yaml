@@ -35,6 +35,14 @@ spec:
   groups:
     - name: pocharlies.orca-avisos
       rules:
+        - alert: OrcaHomeMensajeHumanoEnEspera
+          expr: orca_home_espera_humana_segundos > 300
+          labels:
+            severity: warning
+            area: compania
+          annotations:
+            summary: "Un mensaje humano lleva más de cinco minutos en Home de Orca"
+            description: "Revisar el turno y la cola de Home. Dar prioridad a la persona sin cancelar operaciones activas."
         - alert: OrcaAvisosPendientesAntiguos
           expr: |
             max_over_time(orca_avisos_mas_antiguo_segundos[30m]) > 1800
