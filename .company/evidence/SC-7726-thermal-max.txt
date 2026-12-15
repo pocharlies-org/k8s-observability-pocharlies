@@ -1,0 +1,10 @@
+# thermal_max por nodo, leida por el exporter (vmsingle http://10.43.44.175:8428, query_range 7d step 300s)
+# comando: curl -s --data-urlencode 'query=node_thermal_zone_temp{type="acpitz"}' .../api/v1/query_range
+# lectura devops 2026-12-12T21:12Z; pod->nodo: qb2jd=nvidia-dgx, jmqnt=dgx3, 254sl=gx10-ec3d (mapeo de los informes IT de SC-7313/SC-7488)
+vm-prometheus-node-exporter-254sl: thermal_max 95.0 C a las 12-11 18:00:00Z
+vm-prometheus-node-exporter-2wp64: thermal_max 27.8 C a las 12-12 21:15:00Z
+vm-prometheus-node-exporter-dffgv: thermal_max 16.8 C a las 12-12 21:15:00Z
+vm-prometheus-node-exporter-g24mf: thermal_max 27.8 C a las 12-12 21:15:00Z
+vm-prometheus-node-exporter-jmqnt: thermal_max 96.4 C a las 12-11 16:45:00Z
+vm-prometheus-node-exporter-qb2jd: thermal_max 95.5 C a las 12-11 19:05:00Z
+vm-prometheus-node-exporter-ztkz8: thermal_max 27.8 C a las 12-12 21:15:00Z

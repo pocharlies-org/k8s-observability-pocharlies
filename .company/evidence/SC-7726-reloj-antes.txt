@@ -1,0 +1,12 @@
+# SC-7726 — estado térmico/reloj ANTES (lectura 2026-12-12T21:2xZ, devops, solo lectura)
+== nvidia-dgx
+active
+1794 MHz, 3003 MHz, 63
+== dgx3
+active
+# /etc/systemd/system/dgx3-gpu-clock-cap.service
+Description=Cap DGX2 GB10 GPU clock to prevent thermal shutdown
+# Same SoC as DGX1 (NVIDIA GB10). The default boost clock (~3000 MHz) drives
+# sustained power past the chassis cooling envelope and triggers hard thermal
+# clock to 0-1800 MHz holds sustained power around ~75W, which is the regime
+1794 MHz, 3003 MHz, 64

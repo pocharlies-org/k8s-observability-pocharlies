@@ -1,0 +1,108 @@
+apiVersion: v1
+data:
+  compute_mode: '{"desired_mode":"llm-tp","effective_mode":"llm-tp","previous_mode":"llm-tp","phase":"ready","transition_id":"4d5df81250184cc49bad32b6925d59e4","blockers":[],"requested_at":"2026-09-20T06:36:40.262564+00:00","updated_at":"2026-12-11T22:50:25.679821+00:00","effective_at":"2026-10-13T22:23:43.788446+00:00","last_error":null,"repaired_at":"2026-12-09T04:17:57.542081+00:00"}'
+  creative_batch: '{"enabled":false,"schedule":"03:30","timezone":"Europe/Madrid","active":false,"phase":"idle","cycle_id":"7ac0ecfec9c64c06845ed151fd9408c0","scheduled_date":"2026-09-20","last_checked_date":"2026-09-20","last_run_date":null,"last_outcome":"interrupted","return_reason":null,"return_requested_at":"2026-09-20T06:36:38.060882+00:00","started_at":"2026-09-20T01:30:03.204500+00:00","queue_started_at":null,"idle_since":null,"completed_at":"2026-09-20T15:24:11.033886+00:00","last_error":null,"target_attempts":0,"consecutive_target_failures":0,"last_failed_target":null,"updated_at":"2026-09-20T20:16:11.006620+00:00","configured_at":"2026-09-20T20:16:11.006485+00:00"}'
+  dgx2_llm_mode: dense-uncensored
+  dgx3_mode: '{"desired_mode":"llm","effective_mode":"llm","previous_mode":"creative","phase":"ready","step":null,"transition_id":"53eabe19636d4f15accb473497d2d228","blockers":[],"requested_at":"2026-12-11T19:07:35.437210+00:00","requested_by":"machine:claude:orca-atlantic-0","updated_at":"2026-12-11T19:10:54.365071+00:00","effective_at":"2026-12-11T19:10:54.365016+00:00","last_error":null,"llm_model":"qwen38-flash-next","sin_llm":false}'
+  dgx3_mode_api: '{"desired_mode":"llm","effective_mode":"llm","previous_mode":"creative","phase":"ready","step":null,"transition_id":"53eabe19636d4f15accb473497d2d228","blockers":[],"requested_at":"2026-12-11T19:07:35.437210+00:00","requested_by":"machine:claude:orca-atlantic-0","updated_at":"2026-12-11T19:10:54.365071+00:00","effective_at":"2026-12-11T19:10:54.365016+00:00","last_error":null,"llm_model":"qwen38-flash-next","sin_llm":false}'
+  rtx_resident: "1"
+  wl_tts-lab-drama3: '{"lease_id": "b3066d178c294749903209ff095ad3fc", "owner_id":
+    "tts-lab-panel", "profile_id": "tts-lab-gb10-exclusive", "requested_mode": "exclusive",
+    "mode": "exclusive", "reservation_gib": 96.0, "workload": "tts-lab-drama3", "pool":
+    "gb10", "node": "dgx3", "phase": "completed", "evicted": [{"ns": "comfyui", "name":
+    "comfyui", "scaledobject": null, "kind": "preemptible"}], "created_at": 1797012142.1563332,
+    "claimed_at": 1797012142.1563332, "updated_at": 1797012586.7329297, "acquiring_at":
+    1797012142.5331986, "heartbeat_at": 1797012474.9188895, "readiness_deadline_at":
+    1797014002.1563332, "abort_reason": null, "terminal_history": [{"lease_id": "e0afed40be604db7bfde7a1b7bc1393f",
+    "owner_id": "tts-lab-panel", "profile_id": "tts-lab-gb10-exclusive", "requested_mode":
+    "exclusive", "mode": "exclusive", "reservation_gib": 96.0, "workload": "tts-lab-drama3",
+    "pool": "gb10", "node": "dgx3", "phase": "aborted", "created_at": 1796996258.5382519,
+    "claimed_at": 1796996258.5382519, "updated_at": 1796998094.8918226, "abort_reason":
+    "readiness_failed", "aborted_at": 1796998094.8918123}, {"lease_id": "74ab76f8c42c4a8aa6c7800806b87a97",
+    "owner_id": "tts-lab-panel", "profile_id": "tts-lab-gb10-exclusive", "requested_mode":
+    "exclusive", "mode": "exclusive", "reservation_gib": 96.0, "workload": "tts-lab-drama3",
+    "pool": "gb10", "node": "dgx3", "phase": "aborted", "created_at": 1796999631.8173156,
+    "claimed_at": 1796999631.8173156, "updated_at": 1797003683.915564, "abort_reason":
+    "pending_heartbeat_stale", "free_ok": true, "free_result": "", "free_at": 1797003580.2492235,
+    "released_at": 1797003683.4830317, "aborted_at": 1797003683.915553, "restored_at":
+    1797003683.9155514}, {"lease_id": "e5f9a357f2d14ead86189bfe74c08fac", "owner_id":
+    "tts-lab-panel", "profile_id": "tts-lab-gb10-exclusive", "requested_mode": "exclusive",
+    "mode": "exclusive", "reservation_gib": 96.0, "workload": "tts-lab-drama3", "pool":
+    "gb10", "node": "dgx3", "phase": "aborted", "created_at": 1797003749.7367032,
+    "claimed_at": 1797003749.7367032, "updated_at": 1797003873.046512, "abort_reason":
+    "eviction_failed", "aborted_at": 1797003873.0465052}, {"lease_id": "4f2f834a5be04605b6f789fb404afef5",
+    "owner_id": "tts-lab-panel", "profile_id": "tts-lab-gb10-exclusive", "requested_mode":
+    "exclusive", "mode": "exclusive", "reservation_gib": 96.0, "workload": "tts-lab-drama3",
+    "pool": "gb10", "node": "dgx3", "phase": "completed", "created_at": 1797003948.0592496,
+    "claimed_at": 1797003948.0592496, "updated_at": 1797004542.3305914, "abort_reason":
+    null, "ready_at": 1797004332.8016856, "free_ok": true, "free_result": "", "free_at":
+    1797004503.0701966, "released_at": 1797004512.0795846, "restored_at": 1797004542.330586,
+    "aborted_at": null}], "running_at": 1797012478.082276, "ready_at": 1797012478.082275,
+    "releasing_at": 1797012544.9798586, "free_ok": true, "free_result": "", "free_at":
+    1797012545.2104974, "draining_at": 1797012556.4284456, "released_at": 1797012556.4284441,
+    "drain_until": 1797012586.4284437, "restoring_at": 1797012586.4547508, "completed_at":
+    1797012586.7329297, "restored_at": 1797012586.7329223, "aborted_at": null}'
+  wl_tts-lab-higgs: '{"lease_id": "47853975982d43aaad9725ed848d1908", "owner_id":
+    "tts-lab-panel", "profile_id": "tts-lab-gb10-exclusive", "requested_mode": "exclusive",
+    "mode": "exclusive", "reservation_gib": 96.0, "workload": "tts-lab-higgs", "pool":
+    "gb10", "node": "dgx3", "phase": "completed", "evicted": [{"ns": "comfyui", "name":
+    "comfyui", "scaledobject": null, "kind": "preemptible"}], "created_at": 1797012603.3426118,
+    "claimed_at": 1797012603.3426118, "updated_at": 1797013321.8932436, "acquiring_at":
+    1797012603.7117047, "heartbeat_at": 1797013155.3840635, "readiness_deadline_at":
+    1797014463.3426118, "abort_reason": null, "terminal_history": [{"lease_id": "3d095c45112c4a12abfa0f7fa19cdb3d",
+    "owner_id": "tts-lab-panel", "profile_id": "tts-lab-gb10-exclusive", "requested_mode":
+    "exclusive", "mode": "exclusive", "reservation_gib": 96.0, "workload": "tts-lab-higgs",
+    "pool": "gb10", "node": "dgx3", "phase": "completed", "created_at": 1797010810.9163425,
+    "claimed_at": 1797010810.9163425, "updated_at": 1797011662.2324853, "abort_reason":
+    null, "ready_at": 1797011407.9247777, "free_ok": true, "free_result": "", "free_at":
+    1797011619.599859, "released_at": 1797011632.0224893, "restored_at": 1797011662.2324796,
+    "aborted_at": null}], "running_at": 1797013160.3133352, "ready_at": 1797013160.3133337,
+    "releasing_at": 1797013279.7182457, "free_ok": true, "free_result": "", "free_at":
+    1797013280.4573836, "draining_at": 1797013291.607642, "released_at": 1797013291.6076405,
+    "drain_until": 1797013321.6076398, "restoring_at": 1797013321.6397789, "completed_at":
+    1797013321.8932436, "restored_at": 1797013321.8932366, "aborted_at": null}'
+  wl_tts-lab-s2pro: '{"lease_id": "0201daecdfe042b887915d7cd5b33c22", "owner_id":
+    "tts-lab-panel", "profile_id": "tts-lab-gb10-exclusive", "requested_mode": "exclusive",
+    "mode": "exclusive", "reservation_gib": 96.0, "workload": "tts-lab-s2pro", "pool":
+    "gb10", "node": "dgx3", "phase": "completed", "evicted": [{"ns": "comfyui", "name":
+    "comfyui", "scaledobject": null, "kind": "preemptible"}], "created_at": 1797015680.2754784,
+    "claimed_at": 1797015680.2754784, "updated_at": 1797016024.1343868, "acquiring_at":
+    1797015680.653557, "heartbeat_at": 1797015985.2396758, "readiness_deadline_at":
+    1797017540.2754784, "abort_reason": null, "terminal_history": [{"lease_id": "d266c2edfb3a4b95b06416a29a79d9d2",
+    "owner_id": "dashboard-creative", "profile_id": "video-comfyui-exclusive", "requested_mode":
+    "exclusive", "mode": "exclusive", "reservation_gib": 105.0, "workload": "comfyui",
+    "pool": "gb10", "node": "dgx3", "phase": "completed", "created_at": 1796983227.8229895,
+    "claimed_at": 1796983227.8229895, "updated_at": 1796983498.6593254, "abort_reason":
+    null, "ready_at": 1796983265.9679964, "free_ok": true, "free_result": "", "free_at":
+    1796983285.5215025, "released_at": 1796983317.8195562, "restored_at": 1796983498.6593199,
+    "aborted_at": null}, {"lease_id": "59b7d53bcf104a9faf180aecf2867e19", "owner_id":
+    "dashboard-creative", "profile_id": "video-comfyui-exclusive", "requested_mode":
+    "exclusive", "mode": "exclusive", "reservation_gib": 105.0, "workload": "comfyui",
+    "pool": "gb10", "node": "dgx3", "phase": "aborted", "created_at": 1796986529.1698897,
+    "claimed_at": 1796986529.1698897, "updated_at": 1796986740.4455063, "abort_reason":
+    "gpu_memory_not_released", "aborted_at": 1796986740.445503}, {"lease_id": "1b069b2338bf4b53a885d721e836857a",
+    "owner_id": "dashboard-creative", "profile_id": "video-comfyui-exclusive", "requested_mode":
+    "exclusive", "mode": "exclusive", "reservation_gib": 105.0, "workload": "comfyui",
+    "pool": "gb10", "node": "dgx3", "phase": "aborted", "created_at": 1796991598.1411643,
+    "claimed_at": 1796991598.1411643, "updated_at": 1796991841.5423937, "abort_reason":
+    "readiness_failed", "aborted_at": 1796991841.5423906}, {"lease_id": "506df0a7f0634497a9183f5c28ad6150",
+    "owner_id": "tts-lab-panel", "profile_id": "tts-lab-gb10-exclusive", "requested_mode":
+    "exclusive", "mode": "exclusive", "reservation_gib": 96.0, "workload": "tts-lab-s2pro",
+    "pool": "gb10", "node": "dgx3", "phase": "completed", "created_at": 1797010687.4600224,
+    "claimed_at": 1797010687.4600224, "updated_at": 1797010802.2515035, "abort_reason":
+    null, "free_ok": true, "free_result": "", "free_at": 1797010756.7518997, "released_at":
+    1797010772.0095413, "restored_at": 1797010802.2514977, "aborted_at": null}], "releasing_at":
+    1797015989.6042588, "free_ok": true, "free_result": "", "free_at": 1797015989.8643456,
+    "draining_at": 1797015992.6904807, "released_at": 1797015992.6904788, "drain_until":
+    1797016022.6904783, "restoring_at": 1797016023.7631671, "completed_at": 1797016024.1343868,
+    "restored_at": 1797016024.134379, "aborted_at": null}'
+kind: ConfigMap
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"v1","data":{"state":"{\"node\": \"gx10-ec3d\", \"workload\": \"comfyui\", \"evicted\": [{\"ns\": \"llm\", \"name\": \"vllm-qwen36-27b-nvfp4-dgx2\", \"replicas\": 1, \"mem_cost_gib\": 112.0, \"kind\": \"resident\"}, {\"ns\": \"llm\", \"name\": \"bge-m3-embedding-dgx2\", \"scaledobject\": \"keda-bge-embedding-gpu-dgx2\", \"kind\": \"preemptible\"}, {\"ns\": \"llm\", \"name\": \"bge-reranker-dgx2\", \"scaledobject\": \"keda-bge-reranker-gpu-dgx2\", \"kind\": \"preemptible\"}], \"claimed_at\": 1783635417.3890338}"},"kind":"ConfigMap","metadata":{"annotations":{},"name":"gpu-arbiter-state","namespace":"comfyui"}}
+  creationTimestamp: "2026-05-24T21:28:28Z"
+  name: gpu-arbiter-state
+  namespace: comfyui
+  resourceVersion: "379995016"
+  uid: f26c2a39-9700-4b4b-9b2f-eb7c99f4ec0a

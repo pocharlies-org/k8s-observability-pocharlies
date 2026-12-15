@@ -1,0 +1,8 @@
+# SC-7726 — estado térmico/reloj DESPUES (mismos comandos que -antes)
+== nvidia-dgx
+active
+1794 MHz, 3003 MHz, 62
+== dgx3
+active
+1794 MHz, 3003 MHz, 66
+379995016 {"desired_mode":"llm-tp","effective_mode":"llm-tp","previous_mode":"llm-tp","phase":"ready","transition_id":"4d5df81250184cc49bad32b6925d59e4","blockers":[],"requested_at":"2026-09-20T06:36:40.262564+00:00","updated_at":"2026-12-11T22:50:25.679821+00:00","effective_at":"2026-10-13T22:23:43.788446+00:00","last_error":null,"repaired_at":"2026-12-09T04:17:57.542081+00:00"}
