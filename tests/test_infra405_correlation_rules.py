@@ -30,21 +30,12 @@ duplicating its logic here would let the two drift.
 Hermetic: no kubectl, no network.
 """
 
-from pathlib import Path
-import importlib.util
 import re
 import unittest
 
 import yaml
 
-REPO = Path(__file__).resolve().parents[1]
-RULES = REPO / "keep" / "rules" / "correlation-rules.yaml"
-
-_spec = importlib.util.spec_from_file_location(
-    "verify_notification_coverage", REPO / "scripts" / "verify-notification-coverage.py"
-)
-coverage = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(coverage)
+from _helpers import REPO, coverage, load
 
 # Family -> the contract from the architect's plan (nota-architect-plan.md, P2).
 X86_RULES = {
@@ -83,11 +74,6 @@ X86_RULES = {
         "nameTemplate": "Login de Claude sin renovar: {{ cuenta }}",
     },
 }
-
-
-def load():
-    spec = yaml.safe_load(RULES.read_text())
-    return spec, {r["ruleName"]: r for r in coverage.compose(spec)}
 
 
 class X86CorrelationRulesTests(unittest.TestCase):

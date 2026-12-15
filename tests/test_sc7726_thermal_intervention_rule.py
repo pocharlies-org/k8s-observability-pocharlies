@@ -11,20 +11,9 @@ de Dani, SC-5385), el aviso vuelve a ser el de antes y el test falla.
 Hermetic: sin kubectl ni red (mismo patrón que test_infra405_correlation_rules).
 """
 
-from pathlib import Path
-import importlib.util
 import unittest
 
-import yaml
-
-REPO = Path(__file__).resolve().parents[1]
-RULES = REPO / "keep" / "rules" / "correlation-rules.yaml"
-
-_spec = importlib.util.spec_from_file_location(
-    "verify_notification_coverage", REPO / "scripts" / "verify-notification-coverage.py"
-)
-coverage = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(coverage)
+from _helpers import load
 
 # Fragmentos literales de la regla de intervención (número + condición).
 REQUIRED = [
@@ -43,8 +32,7 @@ REQUIRED = [
 class ThermalInterventionRuleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        spec = yaml.safe_load(RULES.read_text())
-        cls.rules = {r["ruleName"]: r for r in coverage.compose(spec)}
+        cls.rules = load()[1]
 
     def test_workload_degraded_exists_unchanged(self):
         rule = self.rules.get("workload-degraded")
