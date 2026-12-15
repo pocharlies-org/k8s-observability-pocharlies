@@ -108,7 +108,7 @@ def aurora_dsn():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default="qwen38-flash-next")
+    ap.add_argument("--model", default="local-flash")
     ap.add_argument("--max-tokens", type=int, default=1500)
     ap.add_argument("--limit", type=int, default=10)
     args = ap.parse_args()

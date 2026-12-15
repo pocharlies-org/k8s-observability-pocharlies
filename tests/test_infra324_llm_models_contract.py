@@ -1,13 +1,15 @@
 """Contract: Aurora and Keep ask the resident LLM by name (INFRA-324).
 
 Decision (owner, 2026-10-03, INFRA-325): the LLM roles of Aurora and the LLM
-steps of Keep name ``qwen38-flash-next`` directly — the single resident of the
-``llm-tp`` compute profile — instead of routing through the ``tooling`` alias.
-Exception (INFRA-326): the safety judge named the same resident with
-reasoning off (``qwen38-off``); INFRA-1798 (2026-12-15) retired that alias
-from LiteLLM, so it now names ``local-flash`` (Aurora cannot send
-``reasoning_effort: none`` from an env var: the judge thinks by default).
-The judge itself stays enabled and fail-closed.
+steps of Keep name the single resident of the ``llm-tp`` compute profile
+directly instead of routing through the ``tooling`` alias. Since INFRA-1798
+(2026-12-15) they ask its abstract LiteLLM alias ``local-flash`` (it was
+``qwen38-flash-next``), so a model migration is an alias change in LiteLLM.
+Exception (INFRA-326): the safety judge used the same resident with reasoning
+off (``qwen38-off``); INFRA-1798 retired that alias, so the judge also names
+``local-flash`` and LiteLLM turns reasoning off for the ``aurora-rca`` key
+(Aurora cannot send ``reasoning_effort: none`` from an env var). The judge
+itself stays enabled and fail-closed.
 The resident fallback lives in the LiteLLM config (k8s-litellm-pocharlies),
 not in these values, and the key allowlists live only in LiteLLM's DB
 (INFRA-431). These tests pin the YAML text itself, same pattern as
@@ -16,7 +18,7 @@ Postgres.
 
 Aurora cases (INFRA-325) are below, Keep cases (INFRA-327) after them:
 every ``model:`` of the LLM steps in ``keep/values.yaml`` and both
-``OPENAI_MODEL_NAME`` entries == ``qwen38-flash-next`` (the steps cannot
+``OPENAI_MODEL_NAME`` entries == ``local-flash`` (the steps cannot
 reference an env var — the litellm provider's ``with:`` takes literals — so
 this test, not a comment, is what keeps them one truth), and the
 ``aurora-report-back`` workflow must not contain the ``hermes-rca`` action
@@ -32,14 +34,14 @@ REPO = Path(__file__).resolve().parents[1]
 AURORA_VALUES = REPO / "aurora" / "values.yaml"
 KEEP_VALUES = REPO / "keep" / "values.yaml"
 
-EXPECTED_AURORA_MODEL = "bedrock/qwen38-flash-next"
+EXPECTED_AURORA_MODEL = "bedrock/local-flash"
 # INFRA-326: the safety judge named the SAME resident with reasoning off
 # (`qwen38-off`). The judge is a classifier emitting a structured verdict;
 # with reasoning on it decoded 600-700 chars before the tool call and blew
 # the (then 10 s) fail-closed timeout budget under load (279/329 blocks over
 # 7 days). INFRA-1798 (2026-12-15): `qwen38-off` is retired from LiteLLM; the
-# judge names `local-flash` (the abstract alias of the resident) and the
-# budget is GUARDRAILS_LLM_TIMEOUT_SECONDS. The judge stays enabled and
+# judge names `local-flash` (the abstract alias of the resident), LiteLLM
+# turns reasoning off for the `aurora-rca` key, and the budget is GUARDRAILS_LLM_TIMEOUT_SECONDS. The judge stays enabled and
 # fail-closed.
 EXPECTED_GUARDRAIL_MODEL = "bedrock/local-flash"
 AURORA_MODEL_KEYS = (
@@ -53,7 +55,7 @@ ALL_MODEL_KEYS = AURORA_MODEL_KEYS + ("GUARDRAILS_LLM_MODEL",)
 
 class AuroraModelsContract(unittest.TestCase):
     def test_agent_roles_name_the_resident(self):
-        """The four agent *_MODEL of aurora/values.yaml are bedrock/qwen38-flash-next."""
+        """The four agent *_MODEL of aurora/values.yaml are bedrock/local-flash."""
         text = AURORA_VALUES.read_text(encoding="utf-8")
         for key in AURORA_MODEL_KEYS:
             match = re.search(
@@ -139,13 +141,13 @@ def workflow_block(text: str, wf_id: str) -> str:
     return match.group("block")
 
 
-EXPECTED_KEEP_MODEL = "qwen38-flash-next"
+EXPECTED_KEEP_MODEL = "local-flash"
 
 
 class KeepModelsContract(unittest.TestCase):
     def test_llm_steps_name_the_resident(self):
         """Every ``model:`` of the LLM steps in keep/values.yaml is
-        qwen38-flash-next — the only step left after INFRA-912 retired the
+        local-flash — the only step left after INFRA-912 retired the
         Telegram lanes is ``llm-rca`` (aurora-report-back); ``llm-summary``
         (incident-summary) went with them."""
         models = re.findall(
@@ -165,7 +167,7 @@ class KeepModelsContract(unittest.TestCase):
 
     def test_openai_model_name_is_one_truth(self):
         """backend.env and frontend.env both carry OPENAI_MODEL_NAME ==
-        qwen38-flash-next (the two appearances of the architect's condition
+        local-flash (the two appearances of the architect's condition
         2, located by name, not by line number)."""
         values = re.findall(
             r"- name: OPENAI_MODEL_NAME\n"
