@@ -5,9 +5,11 @@ steps of Keep name the single resident of the ``llm-tp`` compute profile
 directly instead of routing through the ``tooling`` alias. Since INFRA-1798
 (2026-12-15) they ask its abstract LiteLLM alias ``local-flash`` (it was
 ``qwen38-flash-next``), so a model migration is an alias change in LiteLLM.
-Exception (INFRA-326): the safety judge names the same resident with
-reasoning off (``qwen38-off``); the judge itself stays enabled and
-fail-closed.
+Exception (INFRA-326): the safety judge used the same resident with reasoning
+off (``qwen38-off``); INFRA-1798 retired that alias, so the judge also names
+``local-flash`` and LiteLLM turns reasoning off for the ``aurora-rca`` key
+(Aurora cannot send ``reasoning_effort: none`` from an env var). The judge
+itself stays enabled and fail-closed.
 The resident fallback lives in the LiteLLM config (k8s-litellm-pocharlies),
 not in these values, and the key allowlists live only in LiteLLM's DB
 (INFRA-431). These tests pin the YAML text itself, same pattern as
@@ -33,12 +35,15 @@ AURORA_VALUES = REPO / "aurora" / "values.yaml"
 KEEP_VALUES = REPO / "keep" / "values.yaml"
 
 EXPECTED_AURORA_MODEL = "bedrock/local-flash"
-# INFRA-326: the safety judge names the SAME resident with reasoning off
+# INFRA-326: the safety judge named the SAME resident with reasoning off
 # (`qwen38-off`). The judge is a classifier emitting a structured verdict;
 # with reasoning on it decoded 600-700 chars before the tool call and blew
-# the fail-closed timeout budget under load (279/329 blocks over 7 days).
-# The judge stays enabled and fail-closed — only its reasoning is off.
-EXPECTED_GUARDRAIL_MODEL = "bedrock/qwen38-off"
+# the (then 10 s) fail-closed timeout budget under load (279/329 blocks over
+# 7 days). INFRA-1798 (2026-12-15): `qwen38-off` is retired from LiteLLM; the
+# judge names `local-flash` (the abstract alias of the resident), LiteLLM
+# turns reasoning off for the `aurora-rca` key, and the budget is GUARDRAILS_LLM_TIMEOUT_SECONDS. The judge stays enabled and
+# fail-closed.
+EXPECTED_GUARDRAIL_MODEL = "bedrock/local-flash"
 AURORA_MODEL_KEYS = (
     "MAIN_MODEL",
     "SUMMARIZATION_MODEL",
@@ -65,8 +70,9 @@ class AuroraModelsContract(unittest.TestCase):
                 f"{key} must name the resident directly (INFRA-325)",
             )
 
-    def test_guardrail_judge_names_the_resident_without_reasoning(self):
-        """GUARDRAILS_LLM_MODEL is the same resident, reasoning off (INFRA-326)."""
+    def test_guardrail_judge_names_the_resident_alias(self):
+        """GUARDRAILS_LLM_MODEL is the resident's abstract alias (INFRA-1798;
+        was `qwen38-off`, INFRA-326)."""
         text = AURORA_VALUES.read_text(encoding="utf-8")
         match = re.search(
             r"^  GUARDRAILS_LLM_MODEL:\s*(\S+)", text, re.MULTILINE
@@ -77,7 +83,7 @@ class AuroraModelsContract(unittest.TestCase):
         self.assertEqual(
             match.group(1),
             EXPECTED_GUARDRAIL_MODEL,
-            "the judge must name the resident without reasoning (INFRA-326)",
+            "the judge must name the resident alias `local-flash` (INFRA-1798)",
         )
 
     def test_guardrails_stay_enabled_and_fail_closed(self):
