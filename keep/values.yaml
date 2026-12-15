@@ -403,7 +403,8 @@ backend:
               type: litellm
               config: "{{ providers.llm }}"
               with:
-                # `qwen38-flash-next` por nombre (INFRA-327, decisión del
+                # `local-flash`, el alias abstracto del residente (INFRA-1798;
+                # antes `qwen38-flash-next` por nombre, INFRA-327, decisión del
                 # owner 2026-10-03): es el residente único del perfil llm-tp;
                 # el fallback (alibaba-q38-flash) lo aplica el router de
                 # LiteLLM y la allowlist de la key `keep-hub` es solo BBDD de
@@ -427,7 +428,7 @@ backend:
                 # el provider fija timeout=60 s y el residente va a ~15-45
                 # tok/s según carga — la cola larga puede dar `Read timed out`
                 # en lugar de `None`; el conteo de 48 h (INFRA-432) lo cierra.
-                model: qwen38-flash-next
+                model: local-flash
                 temperature: 0.1
                 max_tokens: 1500
                 prompt: |
@@ -1135,7 +1136,8 @@ backend:
       # (el provider solo acepta literales), la unicidad la fija el test
       # tests/test_infra324_llm_models_contract.py, no un comentario. La
       # allowlist de la key `keep-hub` es solo BBDD de LiteLLM (INFRA-431).
-      value: qwen38-flash-next
+      # INFRA-1798 (2026-12-15): se pide el alias abstracto `local-flash`.
+      value: local-flash
 
     # --- Identidad: headers del oauth2-proxy compartido ---
     # OJO: si el header de roles llega vacío, Keep devuelve 401 en TODA petición
@@ -1436,7 +1438,8 @@ frontend:
       # (el provider solo acepta literales), la unicidad la fija el test
       # tests/test_infra324_llm_models_contract.py, no un comentario. La
       # allowlist de la key `keep-hub` es solo BBDD de LiteLLM (INFRA-431).
-      value: qwen38-flash-next
+      # INFRA-1798 (2026-12-15): se pide el alias abstracto `local-flash`.
+      value: local-flash
 
   # NEXTAUTH_SECRET: frontend.env sólo admite valores literales (el template no
   # soporta secretKeyRef), así que entra por aquí.

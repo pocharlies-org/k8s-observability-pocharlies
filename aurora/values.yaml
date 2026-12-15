@@ -142,9 +142,11 @@ config:
   # ------------------------------------------------------------------------
   LLM_PROVIDER_MODE: direct
   BEDROCK_BASE_URL: http://litellm.litellm.svc.cluster.local:4000/v1
-  # LOS CINCO ROLES PIDEN `qwen38-flash-next` POR NOMBRE: es el LLM residente
-  # único del perfil de cómputo `llm-tp` (decisión del owner, 2026-10-03,
-  # INFRA-325). Revierte la de 15-08 de unificar todo en el alias `tooling`:
+  # LOS CUATRO ROLES PIDEN EL RESIDENTE POR SU ALIAS ABSTRACTO `local-flash`
+  # (INFRA-1798, Dani 2026-12-15): LiteLLM lo reescribe al modelo servido, así
+  # que migrar de modelo es cambiar el alias allí y no tocar este fichero. Es
+  # el LLM residente único del perfil de cómputo `llm-tp` (decisión del owner,
+  # 2026-10-03, INFRA-325). Revierte la de 15-08 de unificar todo en el alias `tooling`:
   # habiendo un solo residente, la indirección del alias solo ocultaba qué
   # modelo razonaba y se cobró errores `tooling_resident_not_ready` cuando el
   # residente rotaba. El fallback para cuando el residente no está se declara
@@ -156,12 +158,11 @@ config:
   # `direct` + un id explícito `bedrock/<alias>` es la vía documentada para el
   # gateway mode: bedrock_provider.py:106, con BEDROCK_BASE_URL presente,
   # construye un ChatOpenAI contra esa URL y pasa el sufijo del id tal cual,
-  # así que `bedrock/qwen38-flash-next` llega a LiteLLM como
-  # `qwen38-flash-next`. `openai` NO sirve: openai_provider.py sólo lee
+  # así que `bedrock/local-flash` llega a LiteLLM como `local-flash`. `openai` NO sirve: openai_provider.py sólo lee
   # OPENAI_API_KEY, sin base_url.
-  MAIN_MODEL: bedrock/qwen38-flash-next
-  SUMMARIZATION_MODEL: bedrock/qwen38-flash-next
-  ENRICHMENT_MODEL: bedrock/qwen38-flash-next
+  MAIN_MODEL: bedrock/local-flash
+  SUMMARIZATION_MODEL: bedrock/local-flash
+  ENRICHMENT_MODEL: bedrock/local-flash
   # Corta cualquier RCA que empiece a repetir herramientas. El valor anterior
   # (240) permitió investigaciones de 30+ llamadas y prompts de hasta 95k.
   AGENT_RECURSION_LIMIT: "12"
@@ -180,7 +181,7 @@ config:
   # `RuntimeError: Provider 'anthropic' is not available for model
   # 'anthropic/claude-opus-4.6'`, y tumbaba el chat del incidente, que es lo que
   # produce el resumen.
-  RCA_MODEL: bedrock/qwen38-flash-next
+  RCA_MODEL: bedrock/local-flash
   RCA_OPTIMIZE_COSTS: "false"
 
   # ------------------------------------------------------------------------
