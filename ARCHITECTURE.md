@@ -60,7 +60,7 @@ multi-source: chart upstream + `values` de este repo, salvo indicación):
 | Alerta de disco raíz de los nodos del matcher `node` — ubuntu y sauvage (INFRA-623, SC-2986): <20 % libre o llena en 3 días al ritmo de las últimas 24 h (SC-6122: con 6 h las ráfagas de imágenes/WAL de ks5-cp-* abrían Requests sin nada que arreglar; INFRA-1602: con 12 h seguían las del ciclo diario — expand-snapshots de Longhorn, WAL, purgas) | `VMRule NodeRootDiskLowOrFilling` (`pocharlies-node-disk`) + test promtool | `manifests/rules.yaml`, `tests/promtool/node-disk.test.yaml` | los defaults del chart (`NodeFilesystem*`) no saltaron el 07-10: el kubelet desaloja a <5 % libre. El resto de nodos no está vigilado: añadir un nodo = añadirlo al regex `node` (alphalink estaba a ~15 % libre el 28-10 sin aviso) |
 | Saturación de load/CPU de nodos, calibrada por clase (SC-6015) | `VMRule pocharlies-node-saturation` (`NodeSystemSaturation` warning solo no-cómputo, `NodeSystemSaturationCompute` info, `NodeCPUHighUsage` info — las tres con el join `node`) | `manifests/rules.yaml`, `tests/promtool/node-saturation.test.yaml`; upstream `NodeSystemSaturation`/`NodeCPUHighUsage` desactivadas en `victoria-metrics/values.yaml` | la copia del chart no propaga `node` (sin join, dos nodos distintos compartían keep-causa → falso [PROBLEMA] SC-5976) y el load >2/core es el punto de operación en los nodos de cómputo (atlantic, los Sparks); añadir un nodo de cómputo = añadirlo a los dos regex `node` del grupo |
 | Dashboards | `manifests/dashboards.yaml`, `grafana-company-dashboard.yaml`, `grafana-keep.yaml` | ídem | Grafana |
-| Modelo LLM de Aurora y Keep | nombre directo `qwen38-flash-next` (residente único del perfil `llm-tp`; fallback y allowlist en LiteLLM) | `aurora/values.yaml`, `keep/values.yaml` | Aurora, Keep |
+| Modelo LLM de Aurora y Keep | alias abstracto `local-flash` (residente único del perfil `llm-tp`; LiteLLM lo reescribe al modelo servido; fallback y allowlist en LiteLLM) | `aurora/values.yaml`, `keep/values.yaml` | Aurora, Keep |
 | Notificación de incidentes | el incidente de Keep ES la notificación; `ops-watch` (x86-host-runtime) lo convierte en Request | `keep/rules/correlation-rules.yaml`; `docs/keep-aurora-contract.md` | INFRA-912 (2026-10-17): retirados los workflows de aviso por Telegram (`notify-incident*`, `notify-alert-summary`, `incident-summary`) y el receiver `backstop-telegram` de Alertmanager |
 
 ## 5. Cómo se construye aquí
@@ -181,6 +181,9 @@ igual). Necesita Postgres: sin `AURORA_TEST_PG_DSN` se salta en local y **falla 
   BBDD de LiteLLM (`keep-hub`, `aurorasvc-llm` — virtual key alias `aurora-rca`). Revierte la de 15-08 de un solo alias
   `tooling` (INFRA-324/325/327; test `tests/test_infra324_llm_models_contract.py`). No se migran `k8sgpt-explainer` ni
   el selector del chat de Aurora (`aurora-frontend-models-policy.yaml`): siguen en `tooling`.
+- `2026-12-15` · Aurora y Keep piden el residente por el alias abstracto `local-flash` en vez de `qwen38-flash-next`
+  (INFRA-1798, k8s-litellm-pocharlies#472): migrar de modelo es cambiar el alias en LiteLLM; las keys y sus puertas no
+  cambian. El juez sigue en `qwen38-off`.
 - Trampa de los steps LLM de Keep (INFRA-327, medido 2026-10-03): el tier `low` de THINKING_TIERS gasta razonamiento
   DENTRO de `max_tokens` (en `llm-rca`, ~360–1070 tokens) y LitellmProvider no reenvía `reasoning_effort` — con 500,
   el 61 % de las pasadas con RCA pendiente devolvían `response: null`. `max_tokens: 1500` lo cubre; el techo real es
