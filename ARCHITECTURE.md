@@ -90,6 +90,11 @@ igual). Necesita Postgres: sin `AURORA_TEST_PG_DSN` se salta en local y **falla 
 
 ## 8. Decisiones y trampas
 
+- `2026-12-15` · INFRA-1798: **el juez de guardarraíles de Aurora pide `local-flash`** (`GUARDRAILS_LLM_MODEL:
+  bedrock/local-flash`), no `qwen38-off`: LiteLLM retira los alias `qwen38-off`/`qwen38-u-off` y el apagado del
+  razonamiento pasa a ser `reasoning_effort: none` en la petición. Aurora solo lee el modelo del env y no reenvía ese
+  parámetro, así que el juez piensa por defecto (la entrada de 2026-10-03 sigue siendo el porqué del timeout de 90 s).
+  La allowlist de la key `aurora-rca` (BBDD de LiteLLM) debe incluir `local-flash`.
 - `2026-11-23` · DGX-1789: **la sesión de arreglo se cierra con su incidente**. El workflow `alertas-cierre` escucha
   `type: incident` / `events: [updated, deleted]` (la resolución de Keep 0.52.1 sale como `updated`, no trae evento
   propio; el borrado por API/UI sale como `deleted`, INFRA-1610) y, solo cuando el estado del incidente en la BBDD es
