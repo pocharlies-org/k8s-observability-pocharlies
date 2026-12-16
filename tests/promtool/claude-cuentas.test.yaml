@@ -45,8 +45,8 @@ tests:
         sitio: pod
         causa: sin-pasada
       exp_annotations:
-        summary: 'El monitor de cuentas de Claude del pod company-0 lleva más de 12 h sin completar una pasada: nadie renueva los logins de la compañía'
-        description: claude_cuentas_monitor_ultima_pasada_timestamp_seconds{sitio="pod"} no se ha actualizado en más de dos vueltas de la línea `cada 21600 cuentas-renovar` del bucle company-cron (k8s-paseo-pocharlies, k8s/company.yaml). Mirar `kubectl -n paseo logs company-0 -c company-cron | grep cuentas-renovar` y que la línea esté en el bucle en marcha (se lee al arrancar el contenedor).
+        summary: 'El monitor de cuentas de Claude del pod lleva más de 12 h sin completar una pasada: nadie renueva los logins de la compañía'
+        description: claude_cuentas_monitor_ultima_pasada_timestamp_seconds{sitio="pod"} no se ha actualizado en más de dos vueltas del CronJob `cuentas-renovar` (cada 6 h; k8s-paseo-pocharlies, k8s/relojes.yaml). Mirar `kubectl -n paseo get cronjob cuentas-renovar` (que no esté suspendido) y el log de su último Job (`kubectl -n paseo logs -l reloj=cuentas-renovar --tail=50`).
 - interval: 15m
   name: ningún latido nunca (monitor sin desplegar o muerto antes de su primera pasada) -> absent dispara
   input_series: []

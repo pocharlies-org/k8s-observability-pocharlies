@@ -5,7 +5,7 @@
 # metric.claude-cuentas-monitor-pasada.v1), cuyo VALOR es el epoch de la última pasada
 # COMPLETA. El monitor la empuja al acabar cada pasada a
 # https://vm.lan.e-dani.com/api/v1/import/prometheus (patrón mac-build-liveness; no hay
-# scrape). Un sitio: sitio="pod", el bucle company-cron del pod company-0, cada 6 h (--compania)
+# scrape). Un sitio: sitio="pod", el CronJob `cuentas-renovar` del ns paseo, cada 6 h (--compania)
 # -> 12 h. El timer del x86 (sitio="x86") se retiró en SC-5631 (15-11): el x86 ya no corre Claude.
 #
 # La ocurrencia que la motiva: del 07-11 al 10-11 la unidad del x86 falló cada mañana con
@@ -53,10 +53,10 @@ spec:
             sitio: pod
             causa: sin-pasada
           annotations:
-            summary: "El monitor de cuentas de Claude del pod company-0 lleva más de 12 h sin completar una pasada: nadie renueva los logins de la compañía"
+            summary: "El monitor de cuentas de Claude del pod lleva más de 12 h sin completar una pasada: nadie renueva los logins de la compañía"
             description: >-
               claude_cuentas_monitor_ultima_pasada_timestamp_seconds{sitio="pod"} no se ha
-              actualizado en más de dos vueltas de la línea `cada 21600 cuentas-renovar` del
-              bucle company-cron (k8s-paseo-pocharlies, k8s/company.yaml). Mirar
-              `kubectl -n paseo logs company-0 -c company-cron | grep cuentas-renovar` y que la
-              línea esté en el bucle en marcha (se lee al arrancar el contenedor).
+              actualizado en más de dos vueltas del CronJob `cuentas-renovar` (cada 6 h;
+              k8s-paseo-pocharlies, k8s/relojes.yaml). Mirar
+              `kubectl -n paseo get cronjob cuentas-renovar` (que no esté suspendido) y el log de su
+              último Job (`kubectl -n paseo logs -l reloj=cuentas-renovar --tail=50`).

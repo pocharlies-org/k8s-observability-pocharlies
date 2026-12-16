@@ -465,7 +465,7 @@ backend:
           # la sesión hace su Request. `avisar-rca` saca el RCA al bus por el gateway
           # de Synapse (`webhook.keep.received` con `tipo: rca`); synapse-adapter-
           # supervisor lo lleva firmado a POST /api/arreglar/keep del dashboard, que
-          # abre una sesión Claude en el workspace Alertas de Paseo (dedupe por
+          # abre una sesión Claude en el lanzador «Alertas» del dashboard (dedupe por
           # fingerprint). La sesión trabaja sobre la Request de ops-watch si ya la
           # hay, o la crea en vivo y hace `ops-watch keep ack` para que no haya dos.
           # Los incidentes sin RCA siguen el camino de ops-watch de siempre. Va antes
@@ -919,7 +919,7 @@ backend:
                   incidente: "{{ incident.id }}"
                   estado: "{{ incident.status }}"
 
-      # DGX-1789: al resolverse un incidente, la sesión de Paseo que abrió su
+      # DGX-1789: al resolverse un incidente, la sesión de Claude que abrió su
       # RCA (DGX-1751) se archiva. El evento es el mismo `updated` de arriba: la
       # resolución sale como `updated` (resolve_incident_if_require), y el
       # `if` de la action lo filtra por estado, así que mientras el incidente
@@ -946,7 +946,7 @@ backend:
         description: >-
           Cuando el incidente de Keep se resuelve (o se borra), avisa a Synapse
           del cierre para que se archive la sesión (o sesiones, si absorbió
-          otras) de Paseo que abrió su RCA.
+          otras) de Claude que abrió su RCA.
         triggers:
           - type: incident
             events: [updated, deleted]

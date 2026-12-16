@@ -3029,7 +3029,7 @@ spec:
               summarised nothing") and the LiteLLM alias `tooling`.
 ---
 # SC-1872 (05-10-2026): la compañía pasó 6,5 h parada y nada avisó. Si el supervisor muere, nadie lo ve: esta alerta
-# sale de sus métricas (job company-supervisor, paseo/company :19911, contrato http.metrics de x86-host-runtime) y va a
+# sale de sus métricas (job company-supervisor, paseo/company :19911 —el Service `company`, alias de `supervisor`—, contrato http.metrics de x86-host-runtime) y va a
 # Keep (INFRA-912 retiró el backstop-telegram), sin depender de Hermes. SC-2374 quitó el buzón y los encargos, y con ellos sus dos alertas.
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMRule
@@ -3053,7 +3053,7 @@ spec:
             summary: "Compañía: el supervisor lleva 15 min sin publicar métricas"
             description: >-
               VictoriaMetrics no recibe company_encendida del job company-supervisor (paseo/company :19911). Mirar
-              `kubectl logs -n paseo company-0 -c supervisor` y el target en vmagent.
+              `kubectl logs -n paseo supervisor-0 -c supervisor` y el target en vmagent.
         # SC-5531: los canales de la compañía. Sin eventos al engine el trabajo solo avanza por el barrido; sin
         # entregas a Hermes las preguntas a Dani no llegan. Salta cuando falla y no hay ni un éxito en la ventana.
         - alert: CompaniaSynapseSinPublicar
@@ -3069,7 +3069,7 @@ spec:
             summary: "Compañía: no publica eventos en Synapse"
             description: >-
               El supervisor lleva 25 min sin poder publicar en RabbitMQ (`synapse_adapter_company`, API de gestión
-              :15672): el engine no recibe los disparos. Mirar `kubectl logs -n paseo company-0 -c supervisor | grep
+              :15672): el engine no recibe los disparos. Mirar `kubectl logs -n paseo supervisor-0 -c supervisor | grep
               publicó` (el 14-11 era un 401 «Not management user»: el usuario necesita el tag management).
         - alert: ClaudeKeySinCuentas
           # LiteLLM cuenta `empty` cuando una key con política (o la lista `compania`) se queda sin cuenta de Claude: el
@@ -3426,16 +3426,17 @@ spec:
 # compañía) ha dado 3 OOM en 15 días (SC-3051, SC-5411, SC-5485) y los tres se
 # descubrieron por fallo visible. El techo está en 1Gi (k8s-paseo-pocharlies#47) y
 # el corpus de transcripts crece sin tope: esta señal avisa del llenado ANTES del
-# OOMKill. Sin filtro de namespace/pod a propósito: el servicio puede salir del
-# sts paseo (SC-5599/SC-5437) y la alerta le sigue.
+# OOMKill. Sin filtro de namespace/pod a propósito: el servicio ya ha cambiado de pod
+# (del sts paseo, SC-5599/SC-5437, a su Deployment, SC-6870) y la alerta le sigue.
+# SC-8113: la VMRule era `pocharlies-paseo-rc-status`; el daemon de Paseo ya no existe.
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMRule
 metadata:
-  name: pocharlies-paseo-rc-status
+  name: pocharlies-claude-rc-status
   namespace: monitoring
 spec:
   groups:
-    - name: pocharlies.paseo-rc-status
+    - name: pocharlies.claude-rc-status
       rules:
         - alert: ClaudeRcStatusMemoryHeadroomLow
           expr: |
@@ -3454,7 +3455,7 @@ spec:
               El working set de claude-rc-status supera el 80% de su límite (1Gi) de forma
               sostenida 30m: el OOMKill llega solo si nadie actúa. Desde SC-6870 corre en
               su propio pod (Deployment claude-rc-status, ns paseo): reiniciarlo no toca
-              Paseo ni la compañía. Skill `paseo-rc-status-runbook`, comando `kubectl -n
+              el supervisor ni las sesiones. Skill `claude-rc-status-runbook`, comando `kubectl -n
               paseo rollout restart deploy/claude-rc-status`. Causa de fondo: el corpus de
               transcripts crece sin tope (~10.200 el 13-11); si la alerta se repite tras
               el reinicio, toca dimensionar la rotación, no subir el techo a ciegas
