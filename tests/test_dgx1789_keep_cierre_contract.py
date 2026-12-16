@@ -1,4 +1,4 @@
-"""DGX-1789: al resolverse un incidente de Keep, su sesión de arreglo de Paseo se archiva.
+"""DGX-1789: al resolverse un incidente de Keep, su sesión de arreglo se archiva.
 
 Pins:
 
