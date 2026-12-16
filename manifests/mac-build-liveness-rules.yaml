@@ -2,8 +2,8 @@
 #
 # Fuente: `mac_build_tailnet_up` y `mac_build_bridge_up` que empuja cada 1 min la sonda
 # mac-build-liveness (libexec/mac-build-liveness.sh, x86-host-runtime-pocharlies). Desde
-# SC-5631 el productor es el bucle company-cron del pod company-0 (k8s-paseo,
-# k8s/company.yaml `cada 60 mac-build-liveness`), no un timer systemd --user del x86:
+# SC-5631 el productor corre en el clúster (hoy el CronJob `mac-build-liveness` del ns paseo,
+# k8s-paseo-pocharlies k8s/relojes.yaml; SC-7584 lo sacó del bucle company-cron), no un timer systemd --user del x86:
 # un cierre de sesión o el traslado fuera del x86 ya no pueden pararlo en silencio
 # (SC-5609: ese timer parado abría MBD críticos falsos — SC-5442, SC-5454, SC-5455).
 # El push va a https://vm.lan.e-dani.com/api/v1/import/prometheus, igual que el emisor
@@ -91,7 +91,7 @@ spec:
           annotations:
             summary: "mac-build despierto pero no responde por tailnet/ssh o el puente iphone MCP (8815) no responde: builds y pruebas de ux parados"
             description: >-
-              La sonda mac-build-liveness (company-cron del pod company-0, cada 1 min)
+              La sonda mac-build-liveness (CronJob del ns paseo, cada 1 min)
               lleva >= 5 min viendo mac_build_tailnet_up=0 con el Mac despierto
               (mac_build_awake=1; el 03-11 tailscaled murió en el Mac con los runners de
               GitHub aún "online": el diagnóstico es runner-online-vs-tailnet-muerto, skill
@@ -104,7 +104,7 @@ spec:
         # SC-5609 — espejo de MacBuildDiskMetricStale (SC-4378): la serie ausente con el
         # Mac despierto es la sonda muerta (vigilancia ciega, INFRA-849), no el Mac caído.
         # `for: 15m`: con push cada 1 min una ausencia de 15 min solo se explica por el
-        # bucle parado o el pod company-0 caído, y tolera un reinicio del pod con su
+        # CronJob parado o el pod supervisor-0 (el ancla del home) caído, y tolera un reinicio del pod con su
         # sincronización de runtime. Con mac_build_awake ausente (ceguera total) no casa:
         # eso lo cubre MacBuildUnreachable a las 12 h.
         - alert: MacBuildLivenessProbeStale
@@ -120,10 +120,10 @@ spec:
           annotations:
             summary: "mac-build responde pero no reporta su vivacidad hace 15 min: la vigilancia del tailnet/puente está ciega"
             description: >-
-              mac_build_awake=1 (la sonda de presencia, company-cron de company-0, ve el
+              mac_build_awake=1 (la sonda de presencia, el CronJob mac-build-presence del ns paseo, ve el
               Mac despierto) pero VictoriaMetrics no ve mac_build_tailnet_up o
-              mac_build_bridge_up hace 15 min, cuando el bucle las empuja cada 1 min: la
+              mac_build_bridge_up hace 15 min, cuando el CronJob las empuja cada 1 min: la
               sonda está rota o el push falla, no el Mac. Comprobar:
-              `kubectl -n paseo logs company-0 | grep mac-build-liveness | tail` (el
-              script vuelca el fallo del push) y que company-0 esté en pie
-              (`kubectl -n paseo get pod company-0`). Runbook: skill `mac-ops`.
+              `kubectl -n paseo get cronjob mac-build-liveness` y el log de su último Job
+              (`kubectl -n paseo logs job/<job>`; el script vuelca el fallo del push) y que
+              supervisor-0 esté en pie (`kubectl -n paseo get pod supervisor-0`). Runbook: skill `mac-ops`.

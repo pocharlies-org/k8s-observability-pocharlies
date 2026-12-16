@@ -1,6 +1,6 @@
 # Casos de la VMRule pocharlies-mac-build-liveness (promtool test rules, DGX-1440).
-# Las series las empuja cada 1 min la sonda mac-build-liveness (company-cron del pod
-# company-0 desde SC-5631: TCP tailnet + initialize MCP por el túnel 8815), de ahí el
+# Las series las empuja cada 1 min la sonda mac-build-liveness (CronJob del ns
+# paseo; antes company-cron del pod company-0, SC-5631: TCP tailnet + initialize MCP por el túnel 8815), de ahí el
 # interval. La ocurrencia que las motiva: tailscaled muerto en mac-build 15 h sin aviso
 # con los runners de GitHub online (DGX-1432). SC-5609 divide la regla: crítico sólo con
 # mac_build_awake=1 (espejo de MacBuildDiskMetricStale, SC-4378); serie ausente con el
@@ -50,7 +50,7 @@ tests:
         host: mac-build
       exp_annotations:
         summary: 'mac-build despierto pero no responde por tailnet/ssh o el puente iphone MCP (8815) no responde: builds y pruebas de ux parados'
-        description: 'La sonda mac-build-liveness (company-cron del pod company-0, cada 1 min) lleva >= 5 min viendo mac_build_tailnet_up=0 con el Mac despierto (mac_build_awake=1; el 03-11 tailscaled murió en el Mac con los runners de GitHub aún "online": el diagnóstico es runner-online-vs-tailnet-muerto, skill `mac-ops`), o mac_build_bridge_up=0 (el initialize MCP por el túnel mac-pruebas-tunnel no responde: servidor com.e-dani.iphone-mcp en el Mac, o el propio túnel). Comprobación de 1 minuto: reiniciar Tailscale en el Mac; si está apagado, encender e iniciar sesión (sin auto-login por FileVault). Si las series están AUSENTES en vez de a 0, es la sonda: MacBuildLivenessProbeStale. Runbook: skill `mac-ops`.'
+        description: 'La sonda mac-build-liveness (CronJob del ns paseo, cada 1 min) lleva >= 5 min viendo mac_build_tailnet_up=0 con el Mac despierto (mac_build_awake=1; el 03-11 tailscaled murió en el Mac con los runners de GitHub aún "online": el diagnóstico es runner-online-vs-tailnet-muerto, skill `mac-ops`), o mac_build_bridge_up=0 (el initialize MCP por el túnel mac-pruebas-tunnel no responde: servidor com.e-dani.iphone-mcp en el Mac, o el propio túnel). Comprobación de 1 minuto: reiniciar Tailscale en el Mac; si está apagado, encender e iniciar sesión (sin auto-login por FileVault). Si las series están AUSENTES en vez de a 0, es la sonda: MacBuildLivenessProbeStale. Runbook: skill `mac-ops`.'
 - interval: 1m
   name: puente iphone MCP caído con el Mac despierto (tailnet sano, initialize sin respuesta) -> salta igual
   input_series:
@@ -100,7 +100,7 @@ tests:
         host: mac-build
       exp_annotations:
         summary: 'mac-build responde pero no reporta su vivacidad hace 15 min: la vigilancia del tailnet/puente está ciega'
-        description: 'mac_build_awake=1 (la sonda de presencia, company-cron de company-0, ve el Mac despierto) pero VictoriaMetrics no ve mac_build_tailnet_up o mac_build_bridge_up hace 15 min, cuando el bucle las empuja cada 1 min: la sonda está rota o el push falla, no el Mac. Comprobar: `kubectl -n paseo logs company-0 | grep mac-build-liveness | tail` (el script vuelca el fallo del push) y que company-0 esté en pie (`kubectl -n paseo get pod company-0`). Runbook: skill `mac-ops`.'
+        description: 'mac_build_awake=1 (la sonda de presencia, el CronJob mac-build-presence del ns paseo, ve el Mac despierto) pero VictoriaMetrics no ve mac_build_tailnet_up o mac_build_bridge_up hace 15 min, cuando el CronJob las empuja cada 1 min: la sonda está rota o el push falla, no el Mac. Comprobar: `kubectl -n paseo get cronjob mac-build-liveness` y el log de su último Job (`kubectl -n paseo logs job/<job>`; el script vuelca el fallo del push) y que supervisor-0 esté en pie (`kubectl -n paseo get pod supervisor-0`). Runbook: skill `mac-ops`.'
 - interval: 1m
   name: 'Mac dormido con la sonda de vivacidad sin series (awake=0) -> no salta nada (SC-4378: la ausencia con el Mac dormido es el uso normal)'
   input_series:

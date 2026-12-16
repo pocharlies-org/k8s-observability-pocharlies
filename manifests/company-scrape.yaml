@@ -1,5 +1,5 @@
-# La compañía: el supervisor `jira-epic-trigger` corre en el pod paseo/company-0 (SC-3961) tras el
-# Service paseo/company :19911. El /metrics lo sirve libexec/jira-epic-trigger.py (x86-host-runtime):
+# La compañía: el supervisor `jira-epic-trigger` corre en el pod paseo/supervisor-0 (SC-3961; antes company-0) tras el
+# Service paseo/company :19911 (alias de `supervisor`). El /metrics lo sirve libexec/jira-epic-trigger.py (x86-host-runtime):
 # unidades activas, tope dinámico, peticiones del residente y contadores de eventos.
 #
 # VMStaticScrape al nombre del Service (SC-5091): conserva el job y las etiquetas de las alertas.
