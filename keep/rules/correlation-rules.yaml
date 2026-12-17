@@ -871,6 +871,9 @@ rules:
   # =========================================================================
   # Dos reglas y no una: el flujo de datos atascado y los servicios caídos se
   # arreglan de formas distintas, así que merecen incidentes distintos.
+  # DGX-2328: SynapseAdapterOrcaDlq (k8s-synapse, SC-7421) es la DLQ de los despertares de Orca: flujo de datos,
+  # no plano de control. Por su prefijo caía en synapse-control-plane y salía dos veces (SYNC + el SYNP de
+  # RabbitmqDlqGrowth de la misma cola); ahora va aquí, con su propio incidente por cola.
   # El pipeline agrupa por alerta Y cola (INFRA-882): con `[]`, una cola nueva sin
   # consumidor (el gmail, 16-10) se unía al incidente abierto de otra (voicelab) y,
   # con `on: [create]`, no avisaba. Un incidente por cola.
@@ -879,12 +882,14 @@ rules:
       name.startsWith("SynapseOutbox") || name.startsWith("SynapseJanitor") ||
       name.startsWith("Rabbitmq") || name == "SynapseDLQBacklog" ||
       name == "SynapseScheduledWorkflowStalled" ||
-      name == "SynapsePollFaultedBacklog" || name == "SynapseOrphanIndexEntries"
+      name == "SynapsePollFaultedBacklog" || name == "SynapseOrphanIndexEntries" ||
+      name == "SynapseAdapterOrcaDlq"
     sqlQuery:
-      sql: "((name like :name_1) or (name like :name_2))"
+      sql: "((name like :name_1) or (name like :name_2) or (name = :name_3))"
       params:
         name_1: SynapseOutbox%
         name_2: Rabbitmq%
+        name_3: SynapseAdapterOrcaDlq
     timeframeInSeconds: 1800
     timeUnit: minutes
     groupingCriteria: [alertname, queue]
@@ -906,13 +911,15 @@ rules:
         name.startsWith("SynapseOutbox") || name.startsWith("SynapseJanitor") ||
         name in ["SynapseDLQBacklog", "SynapseScheduledWorkflowStalled",
                  "SynapsePollFaultedBacklog", "SynapseOrphanIndexEntries",
-                 "SynapseWorkflowFailed", "SynapseTopologyDrift"]
+                 "SynapseWorkflowFailed", "SynapseTopologyDrift",
+                 "SynapseAdapterOrcaDlq"]
       )
     sqlQuery:
-      sql: "((name like :name_1 and name != :name_2))"
+      sql: "((name like :name_1 and name != :name_2 and name != :name_3))"
       params:
         name_1: Synapse%
         name_2: SynapseTopologyDrift
+        name_3: SynapseAdapterOrcaDlq
     timeframeInSeconds: 900
     timeUnit: minutes
     groupingCriteria: []
