@@ -371,30 +371,61 @@ rules:
       el nodo ORIGEN del VolumeAttachment: si cayó, esto es su cascada y se resuelve
       sola (INFRA-1553, medido 24-11 — de ahí el `for` de 15 min).
 
-  # SIN agrupar por nodo, y no por gusto: la familia `Node*` (node-exporter) no
-  # trae etiqueta `node` — sólo `instance` (IP:puerto del pod de node-exporter)
-  # y `pod`, y las dos cambian al recrearse el pod; agrupar por ellas crearía un
-  # incidente nuevo en cada reinicio del exporter. Las `KubeNode*`/
-  # `KubeletInstanceUnreachable` SÍ traen `node` (medido 12-11 sobre la serie
-  # ALERTS: node="gx10-ec3d") — el comentario anterior decía que ninguna la
-  # traía, y era falso para esa mitad. Con groupingCriteria [node] las `Node*`
-  # caerían en la huella «none» y partirían el incidente en dos donde hay una
-  # sola historia, así que la agrupación se queda []. La correlación del halt no
-  # necesita agrupar aquí: la hace ops-watch (`fuente_keep`,
-  # x86-host-runtime-pocharlies, SC-5386 + INFRA-1323) leyendo `node` de las
-  # alertas. ACOPLE: ops-watch prefiltra los incidentes acknowledged de esta
-  # regla con `name.contains` de `incidentNameTemplate` (NOMBRE_INCIDENTE_NODO en
-  # ops-watch.py) porque el CEL de `/incidents` de Keep no indexa `rule_name`
-  # (medido 12-11): si cambias el template, cambia también allí.
-  - ruleName: node-degraded
+  # INFRA-1760 (decisión de pm 16-12): el aviso de un nodo caído debe nombrar
+  # el nodo en la Request de ops-watch. Las tres alertas de disponibilidad
+  # (KubeNodeNotReady, KubeNodeUnreachable, KubeletInstanceUnreachable) SÍ traen
+  # `node` (medido 12-11 sobre la serie ALERTS: node="gx10-ec3d"), así que se
+  # agrupan aquí por [node] y el título lo lleva; la Request de ops-watch toma
+  # el nombre del incidente y `jira_rest.py buscar <nodo>` lo encuentra. Las `Node*`
+  # de node-exporter no traen `node` — sólo `instance` y `pod`, que cambian al
+  # recrearse el pod — y siguen en `node-degraded` sin agrupar por nodo, para
+  # no partir su incidente en dos. ACOPLE: ops-watch prefiltra los incidentes
+  # acknowledged de nodo con `name.contains("Nodos degradados")`
+  # (NOMBRE_INCIDENTE_NODO en ops-watch.py) porque el CEL de `/incidents` de Keep
+  # no indexa `rule_name` (medido 12-11): el template sigue conteniendo ese texto.
+  - ruleName: node-down
     celQuery: >-
-      name.startsWith("KubeNode") || name.startsWith("Node") ||
+      name == "KubeNodeNotReady" || name == "KubeNodeUnreachable" ||
       name == "KubeletInstanceUnreachable"
     sqlQuery:
-      sql: "((name like :name_1) or (name like :name_2))"
+      sql: "((name in (:name_1, :name_2, :name_3)))"
+      params:
+        name_1: KubeNodeNotReady
+        name_2: KubeNodeUnreachable
+        name_3: KubeletInstanceUnreachable
+    timeframeInSeconds: 1800
+    timeUnit: minutes
+    groupingCriteria: [node]
+    createOn: any
+    resolveOn: all_resolved
+    incidentPrefix: NODO
+    incidentNameTemplate: "Nodos degradados: {{ node }}"
+    groupDescription: >-
+      Nodo más de 15 min NotReady/Unreachable (KubeNodeNotReady,
+      KubeNodeUnreachable, KubeletInstanceUnreachable): la causa es el nodo y
+      la Request de ops-watch lleva su nombre.
+
+  # SIN agrupar por nodo: la familia `Node*` (node-exporter) no trae etiqueta
+  # `node` — sólo `instance` (IP:puerto del pod de node-exporter) y `pod`, y
+  # las dos cambian al recrearse el pod; agrupar por ellas crearía un incidente
+  # nuevo en cada reinicio del exporter. Las tres alertas de disponibilidad van
+  # ahora a `node-down` (arriba). La correlación del halt no depende de la
+  # agrupación: la hace ops-watch (`fuente_keep`, x86-host-runtime-pocharlies,
+  # SC-5386 + INFRA-1323) leyendo `node` de las alertas.
+  - ruleName: node-degraded
+    celQuery: >-
+      (name.startsWith("KubeNode") || name.startsWith("Node") ||
+      name == "KubeletInstanceUnreachable") &&
+      name != "KubeNodeNotReady" && name != "KubeNodeUnreachable" &&
+      name != "KubeletInstanceUnreachable"
+    sqlQuery:
+      sql: "(((name like :name_1) or (name like :name_2)) and name != :name_3 and name != :name_4 and name != :name_5)"
       params:
         name_1: KubeNode%
         name_2: Node%
+        name_3: KubeNodeNotReady
+        name_4: KubeNodeUnreachable
+        name_5: KubeletInstanceUnreachable
     timeframeInSeconds: 1800
     timeUnit: minutes
     groupingCriteria: []
