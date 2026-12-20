@@ -14,18 +14,9 @@ acknowledged con `name.contains("Nodos degradados")`.
 Hermetic: no kubectl, no network.
 """
 
-from pathlib import Path
-import importlib.util
 import unittest
 
-import yaml
-
-REPO = Path(__file__).resolve().parents[1]
-
-spec = importlib.util.spec_from_file_location(
-    "verify_coverage", REPO / "scripts" / "verify-notification-coverage.py")
-coverage = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(coverage)
+from _helpers import coverage, load
 
 NODE_DOWN_ALERTS = ("KubeNodeNotReady", "KubeNodeUnreachable", "KubeletInstanceUnreachable")
 NODE_DEGRADED_ALERTS = ("NodeDiskPressure", "KubeNodePressure")
@@ -34,9 +25,8 @@ NODE_DEGRADED_ALERTS = ("NodeDiskPressure", "KubeNodePressure")
 class NodeDownCorrelationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        rules = yaml.safe_load((REPO / "keep" / "rules" / "correlation-rules.yaml").read_text())
-        cls.rules = coverage.compose(rules)
-        cls.by_name = {r["ruleName"]: r for r in cls.rules}
+        _, cls.by_name = load()
+        cls.rules = list(cls.by_name.values())
 
     def test_availability_alerts_match_only_node_down(self):
         for alert in NODE_DOWN_ALERTS:
