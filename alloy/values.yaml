@@ -60,6 +60,16 @@ alloy:
 
       loki.source.kubernetes "pods" {
         targets    = discovery.relabel.pod_logs.output
+        forward_to = [loki.process.sin_credenciales.receiver]
+      }
+
+      // INFRA-1776 (dictamen de security): el daemon de Orca imprime al arrancar su oferta de emparejamiento
+      // (`Pairing URL: orca://pair?code=…`), que abre sus sesiones a quien la lea y no caduca hasta usarse.
+      loki.process "sin_credenciales" {
+        stage.drop {
+          expression          = "orca://pair"
+          drop_counter_reason = "oferta_orca"
+        }
         forward_to = [loki.write.default.receiver]
       }
 
