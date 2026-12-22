@@ -471,6 +471,26 @@ rules:
       cap. El halt de la inferencia residente no se aparca: no hay API de
       aparcado desde DGX-1317 (perfil único llm-tp). Causa: SC-6515, INFRA-1322.
 
+  # INFRA-1837 (Dani, 22-12): un cable CX-7 entre Sparks sin enlace para DeepSeek TP=3 y nadie lo veía (21-12, dos
+  # horas). La alerta (dgx-infra k8s/monitoring/spark-cx7/vmrule.yaml) lleva `mesa: sre`: al nacer este incidente,
+  # ops-watch le manda a sre su descripción como encargo, sin esperar al RCA. ACOPLE: el alertname.
+  - ruleName: spark-cx7-link-down
+    celQuery: 'name == "SparkCx7LinkDown"'
+    sqlQuery:
+      sql: "((name = :name_1))"
+      params:
+        name_1: SparkCx7LinkDown
+    timeframeInSeconds: 1800
+    timeUnit: minutes
+    groupingCriteria: []
+    createOn: any
+    resolveOn: all_resolved
+    incidentPrefix: CX7
+    incidentNameTemplate: "Cable CX-7 entre Sparks sin enlace"
+    groupDescription: >-
+      Un puerto CX-7 de 200G de los Sparks lleva más de 5 minutos sin enlace. Lo arregla la mesa sre con la skill
+      sparks-cx7-enlace-caido; el encargo le llega con la descripción de la alerta.
+
   - ruleName: monitoring-degraded
     celQuery: >-
       name in ["TargetDown", "BlackboxProbeDown", "ScrapePoolHasNoTargets",
