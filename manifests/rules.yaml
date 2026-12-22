@@ -2049,10 +2049,12 @@ spec:
           # pierde réplicas por debajo de spec, que es lo que de verdad deja sin pasarela a
           # los agentes. Verificado contra vmsingle: no arde en la ventana del rollout
           # (ready 2-4 vs spec 2), sí arde en el corte real del 29-09 08:55Z (ready 0).
+          # 22-12: suma las dos celdas (casa apagada a 0, sirve litellm-ovh) y deja fuera al
+          # canario, que no lleva tráfico. Con solo `litellm` a 0 la alerta no ardería nunca.
           expr: |
-            kube_deployment_spec_replicas{namespace="litellm", deployment="litellm"}
+            sum by (namespace) (kube_deployment_spec_replicas{namespace="litellm", deployment=~"litellm|litellm-ovh"})
               > on(namespace)
-            sum by (namespace) (kube_pod_container_status_ready{namespace="litellm", container="litellm"} == bool 1)
+            sum by (namespace) (kube_pod_container_status_ready{namespace="litellm", container="litellm", pod!~"litellm-canary-.*"} == bool 1)
           for: 5m
           labels:
             namespace: litellm   # el expr agrega (sum/min by, absent) y suelta el label namespace de la serie; critical-safety-net de Keep agrupa y nombra por él
