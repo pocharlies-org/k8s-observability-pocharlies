@@ -1,27 +1,17 @@
-# SC-5631 — comprobacion de salud de los backups restic (ubuntu/dgx/gx10 --> sauvage),
-# trasladada del crontab del x86 (`30 9 * * * check-backup-health.sh`). Diaria a las
-# 09:30 Europe/Madrid, tras la ventana de backups, igual que en el host.
+# SC-5631 — comprobacion de salud de los backups restic de ubuntu, nvidia-dgx y gx10-ec3d.
+# Diaria a las 09:30 Europe/Madrid, tras la ventana de backups.
 #
-# Contrato de salida: las mismas lineas OK/ALERT por stdout (logs del Job -> Loki) y
-# exit 1 cuando un repo esta viejo. En el host la alarma era `logger -t backup-health`
-# y el exit code del cron (que no consumia nadie); aqui el exit code es
-# K8sCronJobFailed (manifests/rules.yaml), que enruta al cron-alert-analyzer con los
-# logs del Job. Umbrales: 36 h por repo, 72 h para el repo dgx.
+# Contrato de salida: lineas OK/ALERT por stdout (logs del Job -> Loki) y exit 1 cuando un
+# repo esta viejo: K8sCronJobFailed (manifests/rules.yaml), que enruta al cron-alert-analyzer
+# con los logs del Job. Umbrales: 36 h por host, 72 h para nvidia-dgx.
 #
-# dgx-->sauvage de vuelta (SC-5757, 17-11): la unidad restic-hostpath-backup@nvidia-dgx
-# se reactivo con dgx-infra/data como payload (dgx-infra PR #2140) y su timer vuelve a
-# estar activo en dgx. La habia sacado SC-5753 (16-11) cuando no tenia contenido que
-# respaldar; este bloque es el "volver a meter el repo aqui y en el comando forzado de
-# sauvage (backup-age-report)" que SC-5753 dejo escrito.
+# Los repos viven en OVH, bucket `restic-hosts-pocharlies`, un prefijo por host (INFRA-1722;
+# los escribe dgx-infra scripts/restic-hostpath). restic sube un objeto a `<host>/snapshots/`
+# por copia, asi que la fecha del mas nuevo es la de la ultima copia: basta con listar.
 #
-# Credencial (1Password -> ESO -> Secret, nada en git): item `infra-ssh-backup-health`
-# del vault `k8s-pocharlies`, campo `private_key` (sembrado por security, SC-5631). Es
-# una clave dedicada: en ubuntu@sauvage va con `restrict,from="100.64.0.0/10"` y el
-# comando forzado ~/.local/bin/backup-age-report, que solo imprime
-# "<repo> <epoch del snapshot mas nuevo>" de los repos activos. Sin shell ni sftp: el pod
-# no ejecuta restic y la password de los repos no entra en el cluster.
-# sauvage se alcanza por su IP de tailnet (100.109.183.9): el pod no tiene MagicDNS.
-# Mismo enfoque que cluster-health-watcher (-F /dev/null, IP explicita, key propia).
+# Credencial (1Password -> ESO -> Secret, nada en git): item `restic-hosts-health-s3-ovh` del
+# vault `k8s-pocharlies`, un usuario S3 que solo lista ese bucket. Ni lee ni escribe objetos, y
+# la password de los repos no entra en el cluster.
 ---
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
@@ -32,17 +22,23 @@ metadata:
     app.kubernetes.io/part-of: observability
 spec:
   refreshInterval: 24h
+  refreshPolicy: OnChange
   secretStoreRef:
-    name: onepassword
+    name: onepassword-connect
     kind: ClusterSecretStore
   target:
     name: backup-health-creds
     creationPolicy: Owner
     deletionPolicy: Retain
   data:
-    - secretKey: ssh-key
+    - secretKey: AWS_ACCESS_KEY_ID
       remoteRef:
-        key: infra-ssh-backup-health/private_key
+        key: restic-hosts-health-s3-ovh
+        property: access_key
+    - secretKey: AWS_SECRET_ACCESS_KEY
+      remoteRef:
+        key: restic-hosts-health-s3-ovh
+        property: secret_key
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -62,41 +58,36 @@ metadata:
 data:
   check.sh: |
     #!/usr/bin/env bash
-    # check-backup-health (SC-5631): edad del ultimo snapshot de cada repo restic en sauvage.
-    # La clave del Secret solo puede ejecutar el comando forzado de sauvage
-    # (~/.local/bin/backup-age-report), que imprime "<repo> <epoch del snapshot mas nuevo | ->":
-    # sin restic, sin password de los repos, sin sftp.
+    # check-backup-health (SC-5631): edad del ultimo snapshot de cada repo restic en OVH.
     set -euo pipefail
 
     MAX_AGE_HOURS="${MAX_AGE_HOURS:-36}"
-    SAUVAGE="${SAUVAGE_HOST:-100.109.183.9}"
-    SSH_KEY="${SSH_KEY:-/secrets/ssh-key}"
-    declare -A MAX_AGE_OVERRIDE=( ["dgx-->sauvage"]=72 )   # repo dgx: el primer snapshot puede cruzar dos ventanas
+    BUCKET="${BUCKET:-restic-hosts-pocharlies}"
+    declare -A MAX_AGE_OVERRIDE=( ["nvidia-dgx"]=72 )   # el primer snapshot puede cruzar dos ventanas
     log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
-
-    report=$(ssh -F /dev/null -i "$SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-        -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 "ubuntu@${SAUVAGE}" 2>/dev/null) \
-        || { log "ALERT [sauvage]: no pude ejecutar backup-age-report en ${SAUVAGE}"; exit 1; }
 
     now_ts=$(date +%s)
     overall_status=0
-    # dgx-->sauvage de vuelta (SC-5757, 17-11): la unidad nvidia-dgx se reactivo con
-    # dgx-infra/data como payload (dgx-infra PR #2140); el timer vuelve a estar activo
-    # en dgx. SC-5753 la habia sacado del check cuando no tenia contenido que respaldar.
-    for name in "ubuntu-->sauvage" "dgx-->sauvage" "gx10-->sauvage"; do
-        snap_ts=$(awk -v n="$name" '$1==n {print $2}' <<<"$report")
-        repo_max="${MAX_AGE_OVERRIDE[$name]:-$MAX_AGE_HOURS}"
-        if [[ ! "$snap_ts" =~ ^[0-9]+$ ]]; then
-            log "ALERT [$name]: sin snapshot legible en el informe de sauvage"
+    for host in ubuntu nvidia-dgx gx10-ec3d; do
+        repo_max="${MAX_AGE_OVERRIDE[$host]:-$MAX_AGE_HOURS}"
+        if ! newest=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "$host/snapshots/" \
+                --query 'max(Contents[].LastModified)' --output text); then
+            log "ALERT [$host]: no pude listar $BUCKET/$host/snapshots/"
+            overall_status=1
+            continue
+        fi
+        # aws da 2026-12-22T22:00:00.000Z; el date de busybox no lee ni la T ni la Z.
+        if ! snap_ts=$(date -u -d "$(tr T ' ' <<<"${newest:0:19}")" +%s 2>/dev/null); then
+            log "ALERT [$host]: sin snapshots en $BUCKET/$host/snapshots/"
             overall_status=1
             continue
         fi
         age_h=$(( (now_ts - snap_ts) / 3600 ))
         if (( age_h > repo_max )); then
-            log "ALERT [$name]: latest snapshot is ${age_h}h old (>${repo_max}h)"
+            log "ALERT [$host]: latest snapshot is ${age_h}h old (>${repo_max}h)"
             overall_status=1
         else
-            log "OK    [$name]: latest snapshot is ${age_h}h old (<=${repo_max}h)"
+            log "OK    [$host]: latest snapshot is ${age_h}h old (<=${repo_max}h)"
         fi
     done
     exit $overall_status
@@ -133,27 +124,19 @@ spec:
             - name: check
               image: alpine/k8s:1.32.5
               imagePullPolicy: IfNotPresent
-              # openssh-client no viene en alpine/k8s: se instala en cada pasada (mismo
-              # patron que dgx-cluster-health-watcher). Si el apk falla, ssh no existe y
-              # el Job falla igual: el fallo queda visible, no enmascarado.
-              command: ["bash", "-c"]
-              args:
-                - |
-                  apk add --no-cache openssh-client >/dev/null 2>&1 || true
-                  exec bash /scripts/check.sh
+              command: ["bash", "/scripts/check.sh"]
+              env:
+                - { name: AWS_ENDPOINT_URL_S3, value: "https://s3.sbg.io.cloud.ovh.net" }
+                - { name: AWS_DEFAULT_REGION, value: sbg }
+              envFrom:
+                - secretRef: { name: backup-health-creds }
               resources:
                 requests: { cpu: 50m, memory: 128Mi }
                 limits: { memory: 256Mi }
               volumeMounts:
                 - { name: scripts, mountPath: /scripts, readOnly: true }
-                - { name: secrets, mountPath: /secrets, readOnly: true }
           volumes:
             - name: scripts
               configMap:
                 name: backup-health-check-scripts
                 defaultMode: 0755
-            # 0400: ssh rechaza claves legibles por otros.
-            - name: secrets
-              secret:
-                secretName: backup-health-creds
-                defaultMode: 0400
