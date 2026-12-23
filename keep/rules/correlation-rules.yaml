@@ -537,8 +537,8 @@ rules:
   # 29-09-2026: ArgoCD Notifications (k8s-gitops-pocharlies, argocd/values.yaml)
   # POSTea on-sync-failed / on-health-degraded a /alerts/event como alertas
   # `ArgoCD…` de severidad warning. Sin esta regla quedarían registradas y
-  # calladas: con ella son incidente, Aurora las investiga y el RCA llega al
-  # perfil sre-devops de Hermes (aurora-report-back). Una app = un incidente.
+  # calladas: con ella son incidente, Aurora las investiga y el RCA vuelve a
+  # Keep (aurora-report-back). Una app = un incidente.
   # (SC-5453) Se excluye `ArgoCDAppSyncPaused` a propósito: una app con el sync
   # pausado y OutOfSync no es un "sync fallido ni Degraded" (la app está Healthy y
   # el sync no falló: está apagado), tiene otra respuesta (volver a GitOps) y otro
@@ -859,11 +859,11 @@ rules:
       (hombre muerto). El `resolved` lo emite la pasada que vuelve a renovar; el del hombre
       muerto, el primer latido nuevo.
 
-  # Sonda de extremo a extremo de la cadena Alertmanager -> Keep -> Aurora ->
-  # Hermes sre-devops. Solo la dispara quien prueba la cadena a mano (amtool con
+  # Sonda de extremo a extremo de la cadena Alertmanager -> Keep -> Aurora.
+  # Solo la dispara quien prueba la cadena a mano (amtool con
   # alertname=SreDevopsChainProbe); no hay regla de Prometheus que la emita.
   # Como se dispara (SC-4645, 05/11): desde INFRA-882 el despacho a Aurora es SOLO
-  # de incidentes critical, asi que para probar la cadena HASTA Aurora/Hermes el
+  # de incidentes critical, asi que para probar la cadena HASTA Aurora el
   # disparo va con severity=critical (con warning se queda en el incidente PROBE y
   # Aurora no entra). Lleva entonces la etiqueta `test=<ticket>` (SC-4171): sin ella
   # ops-watch abre Request del incidente PROBE como de cualquier firing. Y por eso
