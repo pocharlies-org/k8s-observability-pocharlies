@@ -1,0 +1,74 @@
+# INFRA-1940: casos de VeleroBackupStale (promtool test rules). `rules` la genera
+# tests/test_infra1940_velero.py desde manifests/velero-rules.yaml. En promtool el reloj
+# empieza en 0, así que la marca de la última copia buena son segundos desde el inicio.
+rule_files:
+  - velero.rules.yaml
+evaluation_interval: 10m
+tests:
+  - interval: 10m
+    name: la diaria que sigue terminando bien no dispara
+    input_series:
+      - series: 'velero_backup_attempt_total{schedule="daily-critical"}'
+        values: '1x143 2x143'
+      - series: 'velero_backup_last_successful_timestamp{schedule="daily-critical"}'
+        values: '0x143 86400x143'
+    alert_rule_test:
+      - {eval_time: 26h, alertname: VeleroBackupStale, exp_alerts: []}
+      - {eval_time: 47h, alertname: VeleroBackupStale, exp_alerts: []}
+  - interval: 10m
+    name: la diaria sin copia completa dispara a las 25 h más las 2 h del for
+    input_series:
+      - series: 'velero_backup_attempt_total{schedule="daily-critical"}'
+        values: '1x180'
+      - series: 'velero_backup_last_successful_timestamp{schedule="daily-critical"}'
+        values: '0x180'
+    alert_rule_test:
+      - {eval_time: 26h, alertname: VeleroBackupStale, exp_alerts: []}
+      - eval_time: 28h
+        alertname: VeleroBackupStale
+        exp_alerts:
+          - exp_labels: {severity: warning, area: backup, component: velero, namespace: velero, schedule: daily-critical}
+            exp_annotations:
+              summary: "La copia de Velero daily-critical no tiene una ejecución completa en su plazo"
+              description: "La última copia de daily-critical falló, quedó a medias o no se lanzó. Comprobar: `kubectl get backups.velero.io -n velero -l velero.io/schedule-name=daily-critical` y, desde el pod de Velero, `/velero backup describe <copia> --details` (sección Errors). Un error «persistentvolumeclaims … not found» es un volumen sin CSI cuyo PVC se borró: si es huérfano, etiquetar el PV con `velero.io/exclude-from-backup=true`; si era de una sesión de Orca, basta repetir. Repetir: `/velero backup create <nombre> --from-schedule daily-critical`. Causas conocidas: INFRA-1938."
+  - interval: 10m
+    name: la semanal aguanta su semana y dispara cuando la siguiente no termina bien
+    input_series:
+      - series: 'velero_backup_attempt_total{schedule="weekly-all"}'
+        values: '1x1100'
+      - series: 'velero_backup_last_successful_timestamp{schedule="weekly-all"}'
+        values: '0x1100'
+    alert_rule_test:
+      - {eval_time: 168h, alertname: VeleroBackupStale, exp_alerts: []}
+      - eval_time: 172h
+        alertname: VeleroBackupStale
+        exp_alerts:
+          - exp_labels: {severity: warning, area: backup, component: velero, namespace: velero, schedule: weekly-all}
+            exp_annotations: &anotaciones-semanal
+              summary: "La copia de Velero weekly-all no tiene una ejecución completa en su plazo"
+              description: "La última copia de weekly-all falló, quedó a medias o no se lanzó. Comprobar: `kubectl get backups.velero.io -n velero -l velero.io/schedule-name=weekly-all` y, desde el pod de Velero, `/velero backup describe <copia> --details` (sección Errors). Un error «persistentvolumeclaims … not found» es un volumen sin CSI cuyo PVC se borró: si es huérfano, etiquetar el PV con `velero.io/exclude-from-backup=true`; si era de una sesión de Orca, basta repetir. Repetir: `/velero backup create <nombre> --from-schedule weekly-all`. Causas conocidas: INFRA-1938."
+  - interval: 10m
+    name: intentada y nunca completa — el estado real de weekly-all el 23-12
+    input_series:
+      - series: 'velero_backup_attempt_total{schedule="weekly-all"}'
+        values: '4x30'
+      - series: 'velero_backup_last_status{schedule="weekly-all"}'
+        values: '1x30'
+    alert_rule_test:
+      - {eval_time: 1h, alertname: VeleroBackupStale, exp_alerts: []}
+      - eval_time: 3h
+        alertname: VeleroBackupStale
+        exp_alerts:
+          - exp_labels: {severity: warning, area: backup, component: velero, namespace: velero, schedule: weekly-all}
+            exp_annotations: *anotaciones-semanal
+  - interval: 10m
+    name: ni un Schedule retirado, ni uno recién creado, ni las copias a mano disparan
+    input_series:
+      - series: 'velero_backup_last_successful_timestamp{schedule="daily-correo"}'
+        values: '0x400'
+      - series: 'velero_backup_attempt_total{schedule="weekly-nueva"}'
+        values: '0x400'
+      - series: 'velero_backup_attempt_total{schedule=""}'
+        values: '7x400'
+    alert_rule_test:
+      - {eval_time: 60h, alertname: VeleroBackupStale, exp_alerts: []}
