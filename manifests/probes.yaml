@@ -24,8 +24,6 @@ spec:
         - https://harbor.lan.e-dani.com/
         - https://litellm.e-dani.com/health/liveliness
         - https://longhorn.e-dani.com/
-        - https://minio.e-dani.com/
-        - https://minio-s3.e-dani.com/
         - https://teslamate.e-dani.com/
         # vault.e-dani.com RETIRADO 28-09-2026: Vault desmantelado tras la
         # migracion Vault -> 1Password (_ops/vault-to-1password; ns `vault`
