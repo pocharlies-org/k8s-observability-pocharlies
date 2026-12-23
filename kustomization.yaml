@@ -118,6 +118,9 @@ resources:
   # Se habilita directa: la serie longhorn_volume_state ya se scrapea (job longhorn-backend),
   # así que no hay riesgo de falsa crítica por serie ausente.
   - manifests/longhorn-rules.yaml
+  # INFRA-1940: métricas de Velero y aviso cuando una copia programada no termina bien.
+  - manifests/velero-scrape.yaml
+  - manifests/velero-rules.yaml
   # SC-5955: invalid_grant del OAuth de Gmail, al primer fallo (el DLQ era el detector y llegaba tarde).
   - manifests/gmail-token-rules.yaml
   # INFRA-1601 (SC-6644): señal puntera de cardinalidad en vmsingle (crecimiento del

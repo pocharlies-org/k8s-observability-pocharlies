@@ -1,0 +1,17 @@
+# INFRA-1940: Velero publica sus métricas desde siempre y nadie las recogía.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: velero
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames: ["velero"]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: velero
+  endpoints:
+    - port: http-monitoring
+      path: /metrics
+      interval: 60s
+      scrapeTimeout: 10s

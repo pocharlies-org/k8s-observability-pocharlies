@@ -1,0 +1,54 @@
+# INFRA-1940 — «una copia programada de Velero no ha terminado bien en su plazo».
+#
+# Por qué existe. `weekly-all` encadenó cuatro domingos en PartiallyFailed (del 22-11 al
+# 20-12) y nadie lo supo: ninguna regla miraba las copias.
+#
+# Se mide por la edad de la última copia `Completed`, que cubre los tres casos (falla, queda
+# a medias o no se lanza) y sigue disparada hasta que una termina bien. No se usa
+# `velero_backup_last_status`: Velero la repone a 1 en cada reconciliación del Schedule, y
+# valía 1 con la última semanal a medias.
+#
+#   - El plazo sale del prefijo del Schedule (k8s-infra-pocharlies platform/velero/schedules.yaml):
+#     `daily-` 25 h, `weekly-` 7 días y 1 h. Con `for: 2h` da tiempo a la copia en curso.
+#   - Tercer término: se ha intentado y no hay ninguna `Completed` (la serie no existe).
+#   - El cruce con `velero_backup_attempt_total` deja fuera los Schedules retirados: Velero
+#     borra esa serie, pero conserva la de la última copia buena.
+#
+# `warning` a propósito: no la coge `critical-safety-net` y abre incidente con su propia regla
+# de correlación, `velero-backup-stale` (keep/rules/correlation-rules.yaml).
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: pocharlies-velero
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: velero
+    app.kubernetes.io/component: alerting
+spec:
+  groups:
+    - name: pocharlies.velero
+      rules:
+        - alert: VeleroBackupStale
+          expr: |
+            (
+              (
+                time() - max by (schedule) (velero_backup_last_successful_timestamp{schedule=~"daily-.+"}) > 25 * 3600
+                or
+                time() - max by (schedule) (velero_backup_last_successful_timestamp{schedule=~"weekly-.+"}) > 7 * 86400 + 3600
+              )
+              and on (schedule) max by (schedule) (velero_backup_attempt_total)
+            )
+            or
+            (
+              max by (schedule) (velero_backup_attempt_total{schedule!=""}) > 0
+              unless on (schedule) max by (schedule) (velero_backup_last_successful_timestamp)
+            )
+          for: 2h
+          labels:
+            severity: warning
+            area: backup
+            component: velero
+            namespace: velero
+          annotations:
+            summary: "La copia de Velero {{ $labels.schedule }} no tiene una ejecución completa en su plazo"
+            description: "La última copia de {{ $labels.schedule }} falló, quedó a medias o no se lanzó. Comprobar: `kubectl get backups.velero.io -n velero -l velero.io/schedule-name={{ $labels.schedule }}` y, desde el pod de Velero, `/velero backup describe <copia> --details` (sección Errors). Un error «persistentvolumeclaims … not found» es un volumen sin CSI cuyo PVC se borró: si es huérfano, etiquetar el PV con `velero.io/exclude-from-backup=true`; si era de una sesión de Orca, basta repetir. Repetir: `/velero backup create <nombre> --from-schedule {{ $labels.schedule }}`. Causas conocidas: INFRA-1938."

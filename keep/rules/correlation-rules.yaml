@@ -371,6 +371,26 @@ rules:
       el nodo ORIGEN del VolumeAttachment: si cayó, esto es su cascada y se resuelve
       sola (INFRA-1553, medido 24-11 — de ahí el `for` de 15 min).
 
+  # INFRA-1940: cuatro copias semanales seguidas a medias sin que nadie lo supiera. Agrupa
+  # por `schedule`: cada copia programada es una causa y un incidente.
+  - ruleName: velero-backup-stale
+    celQuery: 'name == "VeleroBackupStale"'
+    sqlQuery:
+      sql: "((name = :name_1))"
+      params:
+        name_1: VeleroBackupStale
+    timeframeInSeconds: 1800
+    timeUnit: minutes
+    groupingCriteria: [schedule]
+    createOn: any
+    resolveOn: all_resolved
+    incidentPrefix: VELERO
+    incidentNameTemplate: "Copia de Velero sin completar: {{ schedule }}"
+    groupDescription: >-
+      Una copia programada de Velero falló, quedó a medias o no se lanzó (VMRule
+      VeleroBackupStale, manifests/velero-rules.yaml). Se cierra sola cuando una
+      copia de ese Schedule termina en Completed.
+
   # INFRA-1760 (decisión de pm 16-12): el aviso de un nodo caído debe nombrar
   # el nodo en la Request de ops-watch. Las tres alertas de disponibilidad
   # (KubeNodeNotReady, KubeNodeUnreachable, KubeletInstanceUnreachable) SÍ traen
