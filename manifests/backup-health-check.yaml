@@ -1,4 +1,4 @@
-# SC-5631 — comprobacion de salud de los backups restic de ubuntu, nvidia-dgx y gx10-ec3d.
+# SC-5631 — comprobacion de salud de los backups restic de ubuntu, nvidia-dgx, gx10-ec3d y sauvage.
 # Diaria a las 09:30 Europe/Madrid, tras la ventana de backups.
 #
 # Contrato de salida: lineas OK/ALERT por stdout (logs del Job -> Loki) y exit 1 cuando un
@@ -6,7 +6,8 @@
 # con los logs del Job. Umbrales: 36 h por host, 72 h para nvidia-dgx.
 #
 # Los repos viven en OVH, bucket `restic-hosts-pocharlies`, un prefijo por host (INFRA-1722;
-# los escribe dgx-infra scripts/restic-hostpath). restic sube un objeto a `<host>/snapshots/`
+# los escribe dgx-infra scripts/restic-hostpath; `sauvage`, el CronJob
+# backup-hub/sauvage-datos-restic, INFRA-1721). restic sube un objeto a `<host>/snapshots/`
 # por copia, asi que la fecha del mas nuevo es la de la ultima copia: basta con listar.
 #
 # Credencial (1Password -> ESO -> Secret, nada en git): item `restic-hosts-health-s3-ovh` del
@@ -68,7 +69,7 @@ data:
 
     now_ts=$(date +%s)
     overall_status=0
-    for host in ubuntu nvidia-dgx gx10-ec3d; do
+    for host in ubuntu nvidia-dgx gx10-ec3d sauvage; do
         repo_max="${MAX_AGE_OVERRIDE[$host]:-$MAX_AGE_HOURS}"
         if ! newest=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "$host/snapshots/" \
                 --query 'max(Contents[].LastModified)' --output text); then
