@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   tests:
-    runs-on: arc-k8s-light
+    # INFRA-2087: usa Docker y arc-k8s-light no lo garantiza.
+    runs-on: arc-k8s
     # INFRA-406: Postgres desechable para el test de comportamiento del claim
     # de Aurora (tests/test_keep_aurora_claim_behavior.py). Falla si falta (CI=true).
     services:
