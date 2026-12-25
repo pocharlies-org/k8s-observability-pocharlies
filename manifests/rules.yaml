@@ -2051,8 +2051,9 @@ spec:
           # (ready 2-4 vs spec 2), sí arde en el corte real del 29-09 08:55Z (ready 0).
           # 22-12: suma las dos celdas (casa apagada a 0, sirve litellm-ovh) y deja fuera al
           # canario, que no lleva tráfico. Con solo `litellm` a 0 la alerta no ardería nunca.
+          # INFRA-2046: cuenta también la reserva, o sus pods Ready taparían la caída de casa.
           expr: |
-            sum by (namespace) (kube_deployment_spec_replicas{namespace="litellm", deployment=~"litellm|litellm-ovh"})
+            sum by (namespace) (kube_deployment_spec_replicas{namespace="litellm", deployment=~"litellm|litellm-ovh|litellm-reserva"})
               > on(namespace)
             sum by (namespace) (kube_pod_container_status_ready{namespace="litellm", container="litellm", pod!~"litellm-canary-.*"} == bool 1)
           for: 5m
