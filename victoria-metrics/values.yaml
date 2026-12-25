@@ -47,8 +47,9 @@ defaultRules:
     #      saturación real fuera de cómputo sigue abriendo incidente.
     NodeSystemSaturation:
       create: false
-    # SC-6015: reemplazada por la copia de pocharlies-node-saturation con el join
-    # `* on(pod) group_left(node)`. Ya era info (→ blackhole, no abre Request),
+    # SC-6015: reemplazada por las copias de pocharlies-node-saturation con el join
+    # `* on(pod) group_left(node)` (INFRA-2070: warning en los nodos de servicio,
+    # info en el resto). Ya era info (→ blackhole, no abre Request),
     # pero sin `node` compartía firma keep-causa entre nodos dentro del
     # incidente node-degraded (evidencia SC-5941: NodeCPUHighUsage en atlantic).
     NodeCPUHighUsage:

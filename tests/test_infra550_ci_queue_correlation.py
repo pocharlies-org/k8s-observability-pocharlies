@@ -28,8 +28,8 @@ class CiQueueCorrelationTests(CorrelationContract, unittest.TestCase):
 
     def test_the_vmrule_has_the_eight_alerts(self):
         # INFRA-1056: dos alertas de pool autoalojado (CIQueueSelfHostedJobQueuedTooLong
-        # y CIQueueNexusMacQueueStuck) se suman a las cinco de INFRA-550. Todas
-        # con prefijo CIQueue* → las enruta ci-queue-degraded al tema 1248.
+        # y CIQueueNexusMacQueueStuck) y CIRunnerNoJobsStarted (INFRA-2070) se suman a
+        # las cinco de INFRA-550. ci-queue-degraded las enruta todas.
         self.assertEqual(len(self.alerts), 8, sorted(self.alerts))
 
 

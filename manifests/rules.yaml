@@ -3653,7 +3653,8 @@ spec:
               Objetivo: por debajo del 90 % el 95 % del tiempo. Mira qué pods consumen
               (`kubectl top pods -A --sort-by=cpu`) y los procesos del host.
         - alert: NodeCPUHighUsage
-          # Copia de la del chart (ya info → blackhole) solo con el join: sin
+          # Copia de la del chart (ya info → blackhole) con el join y sin los nodos
+          # de servicio (los cubre la de arriba). El join: sin
           # `node` compartía firma keep-causa entre nodos dentro del incidente
           # node-degraded (evidencia SC-5941).
           expr: |
