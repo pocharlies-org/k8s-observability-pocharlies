@@ -1,0 +1,46 @@
+rule_files:
+  - sre-kpi.generated.yaml
+evaluation_interval: 1m
+tests:
+  # indicador 5: cola vieja y ningún arranque -> salta; con arranques, no.
+  - interval: 1m
+    input_series:
+      - series: 'ci_queue_oldest_queued_job_age_seconds{label="arc-k8s",pool="pool",repo="r"}'
+        values: '900+60x30'
+      - series: 'gha_started_jobs_total{name="arc-k8s"}'
+        values: '5x30'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: CIRunnerNoJobsStarted
+        exp_alerts:
+          - exp_labels: {severity: warning, area: infra, mesa: sre}
+            exp_annotations:
+              summary: "CI parada: hay cola y no arranca ningún trabajo"
+              description: "KPI de CI viva (INFRA-2070): hay trabajos en cola desde hace más de 10 min y ARC no ha arrancado ninguno en 10 min. Objetivo: ninguna parada de más de 15 min. Mirar: `kubectl get autoscalingrunnersets,autoscalinglisteners -A` (estado Outdated) y los logs del controller en `arc-systems`."
+  - interval: 1m
+    input_series:
+      - series: 'ci_queue_oldest_queued_job_age_seconds{label="arc-k8s",pool="pool",repo="r"}'
+        values: '900+60x30'
+      - series: 'gha_started_jobs_total{name="arc-k8s"}'
+        values: '0+1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: CIRunnerNoJobsStarted
+        exp_alerts: []
+  # indicador 7: caído 5 min -> una alerta por servicio.
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{instance="https://harbor.e-dani.com/"}'
+        values: '0x10'
+      - series: 'probe_success{instance="https://harbor.lan.e-dani.com/"}'
+        values: '1x10'
+      - series: 'probe_success{instance="https://orca.e-dani.com/"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: SliServiceDown
+        exp_alerts:
+          - exp_labels: {severity: warning, area: availability, mesa: sre, service: harbor}
+            exp_annotations:
+              summary: "harbor no responde"
+              description: "KPI de disponibilidad (INFRA-2070): la sonda de harbor lleva 5 min fallando. Objetivo: 99,9 % en 7 días. Mira sus pods, su IngressRoute y el certificado."

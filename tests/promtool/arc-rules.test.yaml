@@ -27,10 +27,10 @@ tests:
               area: infra
               label: arc-k8s
               pool: pool
-              repo: hermes-agent
+              mesa: sre
             exp_annotations:
               summary: "Un job de CI lleva más de 20 min en cola"
-              description: "El job más viejo en cola de `arc-k8s` (repo `hermes-agent`) pasa de 20 min esperando runner. Mirar: `kubectl get pods -n arc-runners` (runners atascados, p. ej. CreateContainerError), cola en https://github.com/pocharlies-org/hermes-agent/actions y el informe `python3 scripts/ci_queue_report.py --org pocharlies-org --hours 2` del repo k8s-gitops. Si la cola es de un label sin pool, salta CIQueueLabelWithoutPool con su propio aviso. Contexto: INFRA-400."
+              description: "El job más viejo en cola de `arc-k8s` pasa de 20 min esperando runner. Objetivo: menos de 10 min el 95 % del tiempo. Mirar: `kubectl get pods -n arc-runners` (runners atascados, p. ej. CreateContainerError) y el informe `python3 scripts/ci_queue_report.py --org pocharlies-org --hours 2` del repo k8s-gitops (dice el repo). Si la cola es de un label sin pool, salta CIQueueLabelWithoutPool. Contexto: INFRA-400."
 
   - interval: 1m
     name: label sin pool dispara tras el for de 5 min

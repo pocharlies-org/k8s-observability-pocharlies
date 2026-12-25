@@ -1,0 +1,319 @@
+{
+ "uid": "sre-kpi",
+ "title": "SRE · siete indicadores",
+ "tags": [
+  "sre"
+ ],
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-7d",
+  "to": "now"
+ },
+ "refresh": "5m",
+ "panels": [
+  {
+   "id": 1,
+   "type": "timeseries",
+   "title": "1. CPU de nodos de servicio",
+   "description": "Objetivo: por debajo del 90 % el 95 % del tiempo. SRE: más del 90 % durante 30 min.",
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 0
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "color": {
+      "mode": "palette-classic"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "transparent",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 90
+       }
+      ]
+     },
+     "custom": {
+      "thresholdsStyle": {
+       "mode": "line"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "(sum(avg(rate(node_cpu_seconds_total{job=\"node-exporter\",mode!~\"idle|iowait\"}[2m])) without(cpu)) without(mode) * 100) * on(pod) group_left(node) kube_pod_info{namespace=\"monitoring\", pod=~\"vm-prometheus-node-exporter-.*\", node=~\"atlantic|ubuntu|sauvage|ks5-cp-.*\"}",
+     "legendFormat": "{{node}}",
+     "refId": "A"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "timeseries",
+   "title": "2. RAM disponible",
+   "description": "Objetivo: siempre más del 15 %. SRE: menos del 15 % durante 10 min.",
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 0
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "color": {
+      "mode": "palette-classic"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "transparent",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 15
+       }
+      ]
+     },
+     "custom": {
+      "thresholdsStyle": {
+       "mode": "line"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "(100 * node_memory_MemAvailable_bytes{job=\"node-exporter\"} / node_memory_MemTotal_bytes{job=\"node-exporter\"}) * on(pod) group_left(node) kube_pod_info{namespace=\"monitoring\", pod=~\"vm-prometheus-node-exporter-.*\", node=~\"atlantic|ubuntu|sauvage|ks5-cp-.*\"}",
+     "legendFormat": "{{node}}",
+     "refId": "A"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "timeseries",
+   "title": "3. Disco libre en /",
+   "description": "Objetivo: siempre más del 25 %. SRE: menos del 20 % o lleno en menos de 3 días.",
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "color": {
+      "mode": "palette-classic"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "transparent",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 20
+       }
+      ]
+     },
+     "custom": {
+      "thresholdsStyle": {
+       "mode": "line"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "(100 * node_filesystem_avail_bytes{job=\"node-exporter\",mountpoint=\"/\"} / node_filesystem_size_bytes{job=\"node-exporter\",mountpoint=\"/\"}) * on(pod) group_left(node) kube_pod_info{namespace=\"monitoring\", pod=~\"vm-prometheus-node-exporter-.*\", node=~\"atlantic|ubuntu|sauvage|ks5-cp-.*\"}",
+     "legendFormat": "{{node}}",
+     "refId": "A"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "type": "timeseries",
+   "title": "4. Cola de CI: trabajo más viejo",
+   "description": "Objetivo: menos de 10 min el 95 % del tiempo. SRE: más de 20 min.",
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "color": {
+      "mode": "palette-classic"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "transparent",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 1200
+       }
+      ]
+     },
+     "custom": {
+      "thresholdsStyle": {
+       "mode": "line"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "max by (label) (ci_queue_oldest_queued_job_age_seconds{pool!~\"github|self-hosted\"})",
+     "legendFormat": "{{label}}",
+     "refId": "A"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "timeseries",
+   "title": "5. CI viva: trabajos arrancados en 10 min",
+   "description": "Objetivo: ninguna parada de más de 15 min. SRE: cola y ningún arranque en 10 min.",
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 16
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum(increase(gha_started_jobs_total[10m])) or vector(0)",
+     "legendFormat": "arrancados",
+     "refId": "A"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "type": "timeseries",
+   "title": "6. Caché de BuildKit amd64",
+   "description": "Objetivo: dentro de 8 GB el 95 % del tiempo. SRE: más de 16 GiB durante 2 h.",
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 16
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "color": {
+      "mode": "palette-classic"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "transparent",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 17179869184
+       }
+      ]
+     },
+     "custom": {
+      "thresholdsStyle": {
+       "mode": "line"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "max(container_memory_cache{namespace=\"buildkit\",pod=~\"buildkitd-amd64.*\",container=\"buildkitd\"} - container_memory_total_inactive_file_bytes{namespace=\"buildkit\",pod=~\"buildkitd-amd64.*\",container=\"buildkitd\"})",
+     "legendFormat": "caché",
+     "refId": "A"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "type": "timeseries",
+   "title": "7. Disponibilidad (media móvil de 7 días)",
+   "description": "Objetivo: 99,9 % en 7 días. SRE: caído 5 min.",
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 24
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "color": {
+      "mode": "palette-classic"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "transparent",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 0.999
+       }
+      ]
+     },
+     "custom": {
+      "thresholdsStyle": {
+       "mode": "line"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "avg_over_time((min by (service) (label_replace(probe_success{instance=~\"https://(litellm|harbor([.]lan)?|orca|dgx)[.]e-dani[.]com/.*\"}, \"service\", \"$1\", \"instance\", \"https://([a-z]+).*\")))[7d:5m])",
+     "legendFormat": "{{service}}",
+     "refId": "A"
+    }
+   ]
+  }
+ ]
+}

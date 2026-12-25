@@ -45,20 +45,22 @@ spec:
         # único que duerme o un despliegue largo no son el mismo caso que un
         # scale set ARC). El resto — pool ARC y label sin pool — sí avisa aquí.
         - alert: CIQueueJobQueuedTooLong
-          expr: ci_queue_oldest_queued_job_age_seconds{pool!~"github|self-hosted"} > 1200
+          # INFRA-2070, indicador 4. Agregado por pool: una alerta por repo pasaba
+          # de los 4000 caracteres del encargo a la mesa y no se entregaba.
+          expr: max by (label, pool) (ci_queue_oldest_queued_job_age_seconds{pool!~"github|self-hosted"}) > 1200
+          keep_firing_for: 1h
           labels:
             severity: warning
             area: infra
+            mesa: sre
           annotations:
             summary: "Un job de CI lleva más de 20 min en cola"
             description: >-
-              El job más viejo en cola de `{{ $labels.label }}` (repo `{{ $labels.repo }}`) pasa de 20 min
-              esperando runner. Mirar: `kubectl get pods -n arc-runners`
-              (runners atascados, p. ej. CreateContainerError), cola en
-              https://github.com/pocharlies-org/{{ $labels.repo }}/actions y el informe
-              `python3 scripts/ci_queue_report.py --org pocharlies-org --hours 2`
-              del repo k8s-gitops. Si la cola es de un label sin pool, salta
-              CIQueueLabelWithoutPool con su propio aviso. Contexto: INFRA-400.
+              El job más viejo en cola de `{{ $labels.label }}` pasa de 20 min esperando runner. Objetivo:
+              menos de 10 min el 95 % del tiempo. Mirar: `kubectl get pods -n arc-runners` (runners atascados,
+              p. ej. CreateContainerError) y el informe
+              `python3 scripts/ci_queue_report.py --org pocharlies-org --hours 2` del repo k8s-gitops (dice el
+              repo). Si la cola es de un label sin pool, salta CIQueueLabelWithoutPool. Contexto: INFRA-400.
 
         # INFRA-1056: un runner AUTOALOJADO propio deja de coger jobs (el x86 se
         # reinició el 07-11 y «Hermes · despliegue ordenado» esperó 522 min y
@@ -116,6 +118,26 @@ spec:
               WoL/ping al mac, `mac_build_*` (regla mac-build) y la lista de
               runners https://github.com/pocharlies-org/{{ $labels.repo }}/actions/runners.
               Contexto: INFRA-1056 (nexus-mac duerme: umbral alto a propósito).
+
+        # INFRA-2070, indicador 5: hay cola y ningún trabajo arranca. `or vector(0)`:
+        # sin listeners (AutoscalingRunnerSet en Outdated) la serie desaparece.
+        - alert: CIRunnerNoJobsStarted
+          expr: |
+            max(ci_queue_oldest_queued_job_age_seconds{pool="pool"}) > 600
+            and on() ((sum(increase(gha_started_jobs_total[10m])) or vector(0)) == 0)
+          for: 5m
+          keep_firing_for: 1h
+          labels:
+            severity: warning
+            area: infra
+            mesa: sre
+          annotations:
+            summary: "CI parada: hay cola y no arranca ningún trabajo"
+            description: >-
+              KPI de CI viva (INFRA-2070): hay trabajos en cola desde hace más de 10 min y ARC no ha arrancado
+              ninguno en 10 min. Objetivo: ninguna parada de más de 15 min. Mirar:
+              `kubectl get autoscalingrunnersets,autoscalinglisteners -A` (estado Outdated) y los logs del
+              controller en `arc-systems`.
 
         # C4: un job pide un label que no es pool ARC ni granja GitHub: espera
         # un runner que no existe (el caso hermes-agent 32-core, 86401 s).

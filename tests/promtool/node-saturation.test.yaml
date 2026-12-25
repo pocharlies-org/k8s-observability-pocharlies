@@ -123,26 +123,26 @@ tests:
               summary: "System saturated, load per core is very high (nodo de cómputo)"
               description: "System load per core at ubuntu (10.42.0.147:9100) has been above 2 for the last 15 minutes, is currently at 3.00. Esperado en nodos de cómputo bajo carga normal: no abre Request. Si el nodo además está NotReady o con DiskPressure, eso lo dicen sus propias reglas (warning)."
   - interval: 1m
-    name: atlantic, CPU 100 % (rate user 1.0/s) -> NodeCPUHighUsage info con label node
+    name: atlantic, CPU 100 % (rate user 1.0/s) -> NodeCPUHighUsage warning a los 30 min con mesa sre
     input_series:
       - series: 'node_cpu_seconds_total{job="node-exporter",mode="user",instance="10.42.10.228:9100",pod="vm-prometheus-node-exporter-bbbbb",cpu="cpu0"}'
-        values: '0+60x40'
+        values: '0+60x80'
       - series: 'node_cpu_seconds_total{job="node-exporter",mode="user",instance="10.42.10.228:9100",pod="vm-prometheus-node-exporter-bbbbb",cpu="cpu1"}'
-        values: '0+60x40'
+        values: '0+60x80'
       - series: 'node_cpu_seconds_total{job="node-exporter",mode="user",instance="10.42.10.228:9100",pod="vm-prometheus-node-exporter-bbbbb",cpu="cpu2"}'
-        values: '0+60x40'
+        values: '0+60x80'
       - series: 'node_cpu_seconds_total{job="node-exporter",mode="user",instance="10.42.10.228:9100",pod="vm-prometheus-node-exporter-bbbbb",cpu="cpu3"}'
-        values: '0+60x40'
+        values: '0+60x80'
       - series: 'kube_pod_info{namespace="monitoring",pod="vm-prometheus-node-exporter-bbbbb",node="atlantic"}'
-        values: '1x40'
+        values: '1x80'
     alert_rule_test:
       - eval_time: 10m
         alertname: NodeCPUHighUsage
         exp_alerts: []
-      - eval_time: 20m
+      - eval_time: 45m
         alertname: NodeCPUHighUsage
         exp_alerts:
-          - exp_labels: {severity: info, area: capacity, job: node-exporter, instance: "10.42.10.228:9100", pod: vm-prometheus-node-exporter-bbbbb, node: atlantic}
+          - exp_labels: {mesa: sre, severity: warning, area: capacity, job: node-exporter, instance: "10.42.10.228:9100", pod: vm-prometheus-node-exporter-bbbbb, node: atlantic}
             exp_annotations:
-              summary: "High CPU usage"
-              description: "CPU usage at atlantic (10.42.10.228:9100) has been above 90% for the last 15 minutes, is currently at 100.00%."
+              summary: "CPU de un nodo de servicio por encima del 90 %"
+              description: "KPI de CPU (INFRA-2070): el nodo atlantic lleva 30 min por encima del 90 % de CPU. Objetivo: por debajo del 90 % el 95 % del tiempo. Mira qué pods consumen (`kubectl top pods -A --sort-by=cpu`) y los procesos del host."

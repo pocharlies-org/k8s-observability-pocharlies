@@ -63,6 +63,7 @@ multi-source: chart upstream + `values` de este repo, salvo indicación):
 | Dashboards | `manifests/dashboards.yaml`, `grafana-company-dashboard.yaml`, `grafana-keep.yaml` | ídem | Grafana |
 | Modelo LLM de Aurora y Keep | alias abstracto `local-flash` (residente único del perfil `llm-tp`; LiteLLM lo reescribe al modelo servido; fallback y allowlist en LiteLLM) | `aurora/values.yaml`, `keep/values.yaml` | Aurora, Keep |
 | Notificación de incidentes | el incidente de Keep ES la notificación; `ops-watch` (x86-host-runtime) lo convierte en Request | `keep/rules/correlation-rules.yaml`; `docs/keep-aurora-contract.md` | INFRA-912 (2026-10-17): retirados los workflows de aviso por Telegram (`notify-incident*`, `notify-alert-summary`, `incident-summary`) y el receiver `backstop-telegram` de Alertmanager |
+| Indicadores que despiertan a SRE (INFRA-2070) | Siete KPI con `mesa: sre` en su regla; una causa = un incidente (`kpi-nodo` por alerta y nodo, `kpi-servicio` por servicio, `kpi-buildkit`; los de CI en `ci-queue-degraded`); panel Grafana `sre-kpi` | `manifests/rules.yaml`, `manifests/arc-rules.yaml`, `manifests/sli-services.yaml`, `keep/rules/correlation-rules.yaml`, `dashboards/sre-kpi.json` | `ops-watch` convierte el incidente en Request y encargo a la mesa `sre`. El encargo no admite más de 4000 caracteres: una alerta con muchas series (una por repo) no se entrega, por eso la cola de CI va agregada por pool |
 
 ## 5. Cómo se construye aquí
 

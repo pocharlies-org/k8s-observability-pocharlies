@@ -8,7 +8,8 @@ spec:
     - name: pocharlies.service-visibility
       rules:
         - alert: BlackboxProbeDown
-          expr: probe_success{job=~"k8s-.*"} == 0
+          # INFRA-2070: LiteLLM y Harbor los cubre SliServiceDown (sli-services.yaml).
+          expr: probe_success{job=~"k8s-.*", instance!~"https://(litellm|harbor)[.].*"} == 0
           # 10m, no 2m (INFRA-882): 14 probes con cortes de 3-9 min la tenían
           # disparada sin que hubiera nada que hacer.
           for: 10m
@@ -2639,7 +2640,7 @@ spec:
           expr: |
             ((100 - ((node_memory_MemAvailable_bytes{job="node-exporter"} / node_memory_MemTotal_bytes{job="node-exporter"}) * 100)) > 90)
             * on(pod) group_left(node)
-            kube_pod_info{namespace="monitoring", pod=~"vm-prometheus-node-exporter-.*", node!~"nvidia-dgx|gx10-ec3d|dgx3"}
+            kube_pod_info{namespace="monitoring", pod=~"vm-prometheus-node-exporter-.*", node!~"nvidia-dgx|gx10-ec3d|dgx3|atlantic|ubuntu|sauvage|ks5-cp-.*"}
           for: 15m
           labels:
             severity: warning
@@ -2647,6 +2648,24 @@ spec:
           annotations:
             summary: "Host is running out of memory"
             description: "Memory is filling up at {{ $labels.pod }}, has been above 90% for the last 15 minutes, is currently at {{ printf \"%.2f\" $value }}%. Sparks (nvidia-dgx/gx10-ec3d/dgx3) are excluded by design while the llm-tp profile is resident — check the gpu-arbiter CM before assuming drift."
+        # INFRA-2070, indicador 2: nodos de servicio, menos del 15 % disponible.
+        - alert: NodeMemoryHighUtilization
+          expr: |
+            ((100 - ((node_memory_MemAvailable_bytes{job="node-exporter"} / node_memory_MemTotal_bytes{job="node-exporter"}) * 100)) > 85)
+            * on(pod) group_left(node)
+            kube_pod_info{namespace="monitoring", pod=~"vm-prometheus-node-exporter-.*", node=~"atlantic|ubuntu|sauvage|ks5-cp-.*"}
+          for: 10m
+          keep_firing_for: 1h
+          labels:
+            severity: warning
+            area: capacity
+            mesa: sre
+          annotations:
+            summary: "Nodo de servicio con menos del 15 % de RAM disponible"
+            description: >-
+              KPI de RAM (INFRA-2070): el nodo {{ $labels.node }} lleva 10 min con menos del 15 % de memoria
+              disponible. Objetivo: siempre más del 15 %. Mira qué pods consumen
+              (`kubectl top pods -A --sort-by=memory`).
         - alert: NodeMemoryMajorPagesFaults
           # Copia de la regla homónima del chart (desactivada en
           # victoria-metrics/values.yaml, SC-5400) con los Sparks excluidos,
@@ -3185,9 +3204,12 @@ spec:
               kube_pod_info{namespace="monitoring", pod=~"vm-prometheus-node-exporter-.*", node="dgx3"}
             )
           for: 30m
+          keep_firing_for: 1h
           labels:
             severity: critical
             area: capacity
+            # INFRA-2070, indicador 3: los Sparks quedan fuera.
+            mesa: '{{ if match "^(atlantic|ubuntu|sauvage|ks5-cp-.*)$" $labels.node }}sre{{ end }}'
           annotations:
             summary: "Disco raíz del nodo ({{ $labels.pod }}): poco espacio libre o se llena en menos de 3 días"
             description: >-
@@ -3337,6 +3359,25 @@ spec:
   groups:
     - name: pocharlies.buildkit-cache
       rules:
+        # INFRA-2070, indicador 6: el tope de la caché es 8 GB. No sustituye a la de
+        # abajo (aviso de ENOSPC a 40.8Gi).
+        - alert: BuildkitAmd64CacheOverLimit
+          expr: |
+            (container_memory_cache{namespace="buildkit", pod=~"buildkitd-amd64.*", container="buildkitd"}
+              - container_memory_total_inactive_file_bytes{namespace="buildkit", pod=~"buildkitd-amd64.*", container="buildkitd"}) > 16Gi
+          for: 2h
+          keep_firing_for: 1h
+          labels:
+            severity: warning
+            area: capacity
+            namespace: buildkit
+            mesa: sre
+          annotations:
+            summary: "Caché de buildkitd-amd64 por encima de 16 GiB durante 2 h"
+            description: >-
+              KPI de caché de BuildKit amd64 (INFRA-2070): más de 16 GiB durante 2 h, con un tope de 8 GB.
+              La causa conocida ya tiene ticket, INFRA-2069 (BuildKit v0.35.2 y 12 núcleos): compruébalo antes
+              de abrir otro.
         - alert: BuildkitAmd64CacheHigh
           expr: |
             (container_memory_cache{namespace="buildkit", pod=~"buildkitd-amd64.*", container="buildkitd"}
@@ -3592,6 +3633,25 @@ spec:
               {{ printf "%.2f" $value }}. Esperado en nodos de cómputo bajo
               carga normal: no abre Request. Si el nodo además está NotReady o
               con DiskPressure, eso lo dicen sus propias reglas (warning).
+        # INFRA-2070, indicador 1: en los nodos de servicio la CPU es un KPI y la
+        # atiende la mesa sre (`mesa`). La de abajo sigue igual para el resto.
+        - alert: NodeCPUHighUsage
+          expr: |
+            ((sum(avg(rate(node_cpu_seconds_total{job="node-exporter",mode!~"idle|iowait"}[2m])) without(cpu)) without(mode) * 100) > 90)
+            * on(pod) group_left(node)
+            kube_pod_info{namespace="monitoring", pod=~"vm-prometheus-node-exporter-.*", node=~"atlantic|ubuntu|sauvage|ks5-cp-.*"}
+          for: 30m
+          keep_firing_for: 1h
+          labels:
+            severity: warning
+            area: capacity
+            mesa: sre
+          annotations:
+            summary: "CPU de un nodo de servicio por encima del 90 %"
+            description: >-
+              KPI de CPU (INFRA-2070): el nodo {{ $labels.node }} lleva 30 min por encima del 90 % de CPU.
+              Objetivo: por debajo del 90 % el 95 % del tiempo. Mira qué pods consumen
+              (`kubectl top pods -A --sort-by=cpu`) y los procesos del host.
         - alert: NodeCPUHighUsage
           # Copia de la del chart (ya info → blackhole) solo con el join: sin
           # `node` compartía firma keep-causa entre nodos dentro del incidente
@@ -3599,7 +3659,7 @@ spec:
           expr: |
             ((sum(avg(rate(node_cpu_seconds_total{job="node-exporter",mode!~"idle|iowait"}[2m])) without(cpu)) without(mode) * 100) > 90)
             * on(pod) group_left(node)
-            kube_pod_info{namespace="monitoring", pod=~"vm-prometheus-node-exporter-.*"}
+            kube_pod_info{namespace="monitoring", pod=~"vm-prometheus-node-exporter-.*", node!~"atlantic|ubuntu|sauvage|ks5-cp-.*"}
           for: 15m
           labels:
             severity: info

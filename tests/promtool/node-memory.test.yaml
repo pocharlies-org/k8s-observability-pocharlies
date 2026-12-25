@@ -6,13 +6,13 @@ rule_files:
 evaluation_interval: 5m
 tests:
   - interval: 5m
-    name: un nodo normal (ubuntu) al 95 % de memoria -> salta pasados los 15 min
+    name: un nodo normal (garagepi-oficina) al 95 % de memoria -> salta pasados los 15 min
     input_series:
       - series: 'node_memory_MemAvailable_bytes{job="node-exporter",instance="10.42.0.147:9100",pod="vm-prometheus-node-exporter-aaaaa"}'
         values: '50000000000x20'
       - series: 'node_memory_MemTotal_bytes{job="node-exporter",instance="10.42.0.147:9100",pod="vm-prometheus-node-exporter-aaaaa"}'
         values: '1000000000000x20'
-      - series: 'kube_pod_info{namespace="monitoring",pod="vm-prometheus-node-exporter-aaaaa",node="ubuntu"}'
+      - series: 'kube_pod_info{namespace="monitoring",pod="vm-prometheus-node-exporter-aaaaa",node="garagepi-oficina"}'
         values: '1x20'
     alert_rule_test:
       - eval_time: 10m
@@ -21,10 +21,27 @@ tests:
       - eval_time: 30m
         alertname: NodeMemoryHighUtilization
         exp_alerts:
-          - exp_labels: {severity: warning, area: capacity, job: node-exporter, instance: "10.42.0.147:9100", pod: vm-prometheus-node-exporter-aaaaa, node: ubuntu}
+          - exp_labels: {severity: warning, area: capacity, job: node-exporter, instance: "10.42.0.147:9100", pod: vm-prometheus-node-exporter-aaaaa, node: garagepi-oficina}
             exp_annotations:
               summary: "Host is running out of memory"
               description: "Memory is filling up at vm-prometheus-node-exporter-aaaaa, has been above 90% for the last 15 minutes, is currently at 95.00%. Sparks (nvidia-dgx/gx10-ec3d/dgx3) are excluded by design while the llm-tp profile is resident — check the gpu-arbiter CM before assuming drift."
+  - interval: 5m
+    name: nodo de servicio (ubuntu) al 87 % -> salta a los 10 min con mesa sre
+    input_series:
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter",instance="10.42.0.147:9100",pod="vm-prometheus-node-exporter-aaaaa"}'
+        values: '130000000000x20'
+      - series: 'node_memory_MemTotal_bytes{job="node-exporter",instance="10.42.0.147:9100",pod="vm-prometheus-node-exporter-aaaaa"}'
+        values: '1000000000000x20'
+      - series: 'kube_pod_info{namespace="monitoring",pod="vm-prometheus-node-exporter-aaaaa",node="ubuntu"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: NodeMemoryHighUtilization
+        exp_alerts:
+          - exp_labels: {severity: warning, area: capacity, mesa: sre, job: node-exporter, instance: "10.42.0.147:9100", pod: vm-prometheus-node-exporter-aaaaa, node: ubuntu}
+            exp_annotations:
+              summary: "Nodo de servicio con menos del 15 % de RAM disponible"
+              description: "KPI de RAM (INFRA-2070): el nodo ubuntu lleva 10 min con menos del 15 % de memoria disponible. Objetivo: siempre más del 15 %. Mira qué pods consumen (`kubectl top pods -A --sort-by=memory`)."
   - interval: 5m
     name: los tres Sparks (nvidia-dgx, gx10-ec3d, dgx3) al 95 % de memoria -> no salta
     input_series:
