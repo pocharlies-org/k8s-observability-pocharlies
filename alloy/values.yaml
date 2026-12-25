@@ -70,6 +70,12 @@ alloy:
           expression          = "orca://pair"
           drop_counter_reason = "oferta_orca"
         }
+        // INFRA-2008: la misma oferta dibujada como QR o codificada. Solo en los namespaces de Orca.
+        stage.match {
+          selector            = `{namespace=~"paseo|orca"} |~ "[▀▄█]{4,}|(?i:orca%3A%2F%2Fpair)"`
+          action              = "drop"
+          drop_counter_reason = "oferta_orca"
+        }
         // INFRA-1929: el access log de traefik-lan lleva el token del WebSocket (`/ws?token=…`) y el código
         // de alta (`?otp=…`) en la URL. Se tacha el valor y la línea se conserva. El valor acaba en `&`,
         // espacio, comilla o barra invertida (el `\u0026` de los logs JSON).
