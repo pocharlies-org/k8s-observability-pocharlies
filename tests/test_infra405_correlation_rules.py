@@ -54,6 +54,14 @@ X86_RULES = {
         "incidentPrefix": "STALE",
         "nameTemplate": "Schedule muerto: {{ repo }}/{{ workflow }}",
     },
+    "nightly-ci-failed": {
+        # SC-8663: nocturno en rojo (lo empuja el panel de dgx-infra, no ops-watch).
+        "alert": "NightlyCIFailed",
+        "groupingCriteria": ["repo", "workflow"],
+        "timeframeInSeconds": 1800,
+        "incidentPrefix": "NIGHT",
+        "nameTemplate": "Nocturno de CI en rojo: {{ repo }}/{{ workflow }}",
+    },
     "atlassian-token-expiry": {
         # INFRA-1263: caducidad de tokens de API de Atlassian a <=7 dias (fuente
         # `tokens-atlassian`, inventario libexec/atlassian-expiry.yaml). Agrupa por

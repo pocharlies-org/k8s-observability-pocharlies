@@ -186,10 +186,13 @@ data:
         # resolvía y solo generaba alertas basura. Su fuente de verdad es el
         # estado vivo de la Application, y quien la consulta es
         # keepsvc-argocd-reconciler (keep/maintenance/argocd-reconciler.yaml).
+        # Fuera también NightlyCIFailed (SC-8663): la empuja el panel, no está en AM
+        # y su emisor manda el resolved con el siguiente nocturno en verde.
         zombies = [a for a in items
                    if a.get("status") in ("firing", "acknowledged") and a.get("fingerprint") not in live
                    and "x86" not in (a.get("source") or [])
-                   and "argocd" not in (a.get("source") or [])]
+                   and "argocd" not in (a.get("source") or [])
+                   and a.get("name") != "NightlyCIFailed"]
         if zombies:
             # Un incident visto hace poco puede estar a medio actualizar: fuera.
             last_seen = (inc.get("last_seen_time") or "")[:19]

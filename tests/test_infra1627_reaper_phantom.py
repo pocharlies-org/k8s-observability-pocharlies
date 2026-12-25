@@ -200,6 +200,18 @@ class Fantasma(unittest.TestCase):
         self.assertEqual(replays[0]["status"], "resolved")
 
 
+    def test_el_nocturno_en_rojo_no_es_zombi(self):
+        """SC-8663: la empuja el panel, nunca está en AM; la resuelve el nocturno en verde."""
+        st = base_state(
+            incidents=[incident("i-n")],
+            open_alerts=[{"fingerprint": "fp-n", "incident": "i-n", "status": "firing",
+                          "source": ["prometheus"], "name": "NightlyCIFailed"}],
+        )
+        p = run_reaper(st)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual([x for x in Stub.posts if x[0] != "/alerts/query"], [])
+
+
 class AMInalcanzable(unittest.TestCase):
     def test_am_vacia_no_resuelve_nada(self):
         """Respuesta vacía de AM == AM roto (Watchdog ausente): sale sin tocar nada."""
