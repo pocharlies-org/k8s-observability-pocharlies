@@ -130,6 +130,8 @@ resources:
   # SC-7590 (09-12): avisos del supervisor a los items enlazados de Orca atascados > 30 min en el outbox
   # durable (push por evento desde x86-host-runtime, libexec/company_orca_outbox.py).
   - manifests/orca-avisos-rules.yaml
+  # INFRA-2070: indicadores de SRE (sondas de Orca y del panel DGX, y SliServiceDown).
+  - manifests/sli-services.yaml
 
 # Las reglas de correlación se montan como fichero en el Job que las aplica, en
 # vez de duplicarse inline: keep/rules/correlation-rules.yaml sigue siendo la
@@ -150,6 +152,14 @@ configMapGenerator:
       labels:
         grafana_dashboard: "1"
       disableNameSuffixHash: true
+  # INFRA-2070: panel de los siete indicadores.
+  - name: grafana-dashboard-sre-kpi
+    namespace: monitoring
+    files:
+      - sre-kpi.json=dashboards/sre-kpi.json
+    options:
+      labels:
+        grafana_dashboard: "1"
 generatorOptions:
   # El Job referencia el nombre literal, sin sufijo de hash. Se recrea en cada
   # sync (hook PostSync + BeforeHookCreation), así que siempre lee la versión

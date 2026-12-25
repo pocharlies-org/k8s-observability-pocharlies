@@ -437,7 +437,8 @@ rules:
       (name.startsWith("KubeNode") || name.startsWith("Node") ||
       name == "KubeletInstanceUnreachable") &&
       name != "KubeNodeNotReady" && name != "KubeNodeUnreachable" &&
-      name != "KubeletInstanceUnreachable"
+      name != "KubeletInstanceUnreachable" &&
+      !(name in ["NodeCPUHighUsage", "NodeMemoryHighUtilization", "NodeRootDiskLowOrFilling"])
     sqlQuery:
       sql: "(((name like :name_1) or (name like :name_2)) and name != :name_3 and name != :name_4 and name != :name_5)"
       params:
@@ -510,6 +511,59 @@ rules:
     groupDescription: >-
       Un puerto CX-7 de 200G de los Sparks lleva más de 5 minutos sin enlace. Lo arregla la mesa sre con la skill
       sparks-cx7-enlace-caido; el encargo le llega con la descripción de la alerta.
+
+  # INFRA-2070: indicadores de SRE. Cada causa (alerta y nodo, o servicio) es su
+  # incidente, para que la mesa sre reciba uno por causa y node-degraded no
+  # arrastre a sre alertas ajenas. Los de CI van en ci-queue-degraded.
+  - ruleName: kpi-nodo
+    celQuery: 'name in ["NodeCPUHighUsage", "NodeMemoryHighUtilization", "NodeRootDiskLowOrFilling"]'
+    sqlQuery:
+      sql: "((name in (:name_1, :name_2, :name_3)))"
+      params:
+        name_1: NodeCPUHighUsage
+        name_2: NodeMemoryHighUtilization
+        name_3: NodeRootDiskLowOrFilling
+    timeframeInSeconds: 1800
+    timeUnit: minutes
+    groupingCriteria: [alertname, node]
+    createOn: any
+    resolveOn: all_resolved
+    incidentPrefix: KPIN
+    incidentNameTemplate: "{{ alertname }} en {{ node }}"
+    groupDescription: >-
+      CPU, RAM y disco por nodo.
+
+  - ruleName: kpi-servicio
+    celQuery: 'name == "SliServiceDown"'
+    sqlQuery:
+      sql: "((name = :name_1))"
+      params:
+        name_1: SliServiceDown
+    timeframeInSeconds: 1800
+    timeUnit: minutes
+    groupingCriteria: [service]
+    createOn: any
+    resolveOn: all_resolved
+    incidentPrefix: KPIS
+    incidentNameTemplate: "Servicio caído: {{ service }}"
+    groupDescription: >-
+      Disponibilidad de LiteLLM, Harbor, Orca y el panel DGX.
+
+  - ruleName: kpi-buildkit
+    celQuery: 'name == "BuildkitAmd64CacheOverLimit"'
+    sqlQuery:
+      sql: "((name = :name_1))"
+      params:
+        name_1: BuildkitAmd64CacheOverLimit
+    timeframeInSeconds: 1800
+    timeUnit: minutes
+    groupingCriteria: []
+    createOn: any
+    resolveOn: all_resolved
+    incidentPrefix: KPIB
+    incidentNameTemplate: "Caché de BuildKit amd64 por encima de su tope"
+    groupDescription: >-
+      La causa conocida es INFRA-2069.
 
   - ruleName: monitoring-degraded
     celQuery: >-

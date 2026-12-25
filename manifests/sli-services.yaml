@@ -1,0 +1,49 @@
+# INFRA-2070, indicador 7: disponibilidad de LiteLLM, Harbor, Orca y el panel DGX.
+# LiteLLM y Harbor ya se sondean en probes.yaml; aquí van las dos que faltaban, con
+# la URL que usa una persona. jobName sin prefijo "k8s-": no casa con BlackboxProbeDown.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: sli-services
+  namespace: monitoring
+spec:
+  jobName: sli-services
+  interval: 30s
+  scrapeTimeout: 10s
+  module: http_alive_tls
+  vmProberSpec:
+    url: blackbox-exporter.monitoring.svc.cluster.local:9115
+    path: /probe
+  targets:
+    staticConfig:
+      labels:
+        scope: sli
+      targets:
+        - https://orca.e-dani.com/
+        - https://dgx.e-dani.com/
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: pocharlies-sli-services
+  namespace: monitoring
+spec:
+  groups:
+    - name: pocharlies.sli-services
+      rules:
+        - alert: SliServiceDown
+          expr: |
+            min by (service) (label_replace(
+              probe_success{instance=~"https://(litellm|harbor([.]lan)?|orca|dgx)[.]e-dani[.]com/.*"},
+              "service", "$1", "instance", "https://([a-z]+).*")) == 0
+          for: 5m
+          keep_firing_for: 1h
+          labels:
+            severity: warning
+            area: availability
+            mesa: sre
+          annotations:
+            summary: "{{ $labels.service }} no responde"
+            description: >-
+              KPI de disponibilidad (INFRA-2070): la sonda de {{ $labels.service }} lleva 5 min fallando.
+              Objetivo: 99,9 % en 7 días. Mira sus pods, su IngressRoute y el certificado.
