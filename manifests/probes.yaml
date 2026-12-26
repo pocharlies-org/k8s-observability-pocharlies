@@ -254,3 +254,25 @@ spec:
         - 100.107.21.89:6443
         - 100.71.117.127:6443
         - 100.75.189.75:6443
+---
+# INFRA-2121: sonda cada 5 s directa a la IP LAN de LiteLLM, para medir su hueco.
+# jobName sin prefijo "k8s-": no casa con BlackboxProbeDown; solo mide, no alerta.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: litellm-lan-direct
+  namespace: monitoring
+spec:
+  jobName: litellm-lan-direct
+  interval: 5s
+  scrapeTimeout: 4s
+  module: http_litellm_lan_direct
+  vmProberSpec:
+    url: blackbox-exporter.monitoring.svc.cluster.local:9115
+    path: /probe
+  targets:
+    staticConfig:
+      labels:
+        scope: lan-direct
+      targets:
+        - https://192.168.50.240/health/liveliness
