@@ -255,7 +255,8 @@ spec:
         - 100.71.117.127:6443
         - 100.75.189.75:6443
 ---
-# INFRA-2121: sonda cada 5 s directa a la IP LAN de LiteLLM, para medir su hueco.
+# INFRA-2121: sonda cada 5 s directa a la IP LAN de LiteLLM, sin pasar por DNS.
+# Sale de un pod: kube-proxy la reparte sin pasar por el anuncio L2 de MetalLB (no mide la LAN).
 # jobName sin prefijo "k8s-": no casa con BlackboxProbeDown; solo mide, no alerta.
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMProbe

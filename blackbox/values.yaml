@@ -51,8 +51,8 @@ config:
           Host: synapse.e-dani.com
         tls_config:
           server_name: synapse.e-dani.com
-    # INFRA-2121: entrada LAN de LiteLLM por su IP (traefik-lan, MetalLB L2), no por DNS:
-    # mide el hueco de quien entra por la LAN cuando cae el nodo anunciante. Timeout 4s
+    # INFRA-2121: entrada LAN de LiteLLM por su IP (traefik-lan, MetalLB L2), no por DNS.
+    # Desde un pod NO mide el hueco de un cliente LAN (kube-proxy, sin anuncio L2). Timeout 4s
     # para caber en el intervalo de 5s; Host y SNI llevan el nombre que cubre el certificado.
     http_litellm_lan_direct:
       prober: http
