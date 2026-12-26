@@ -51,6 +51,20 @@ config:
           Host: synapse.e-dani.com
         tls_config:
           server_name: synapse.e-dani.com
+    # INFRA-2121: entrada LAN de LiteLLM por su IP (traefik-lan, MetalLB L2), no por DNS:
+    # mide el hueco de quien entra por la LAN cuando cae el nodo anunciante. Timeout 4s
+    # para caber en el intervalo de 5s; Host y SNI llevan el nombre que cubre el certificado.
+    http_litellm_lan_direct:
+      prober: http
+      timeout: 4s
+      http:
+        valid_status_codes: [200]
+        fail_if_not_ssl: true
+        preferred_ip_protocol: ip4
+        headers:
+          Host: litellm.lan.e-dani.com
+        tls_config:
+          server_name: litellm.lan.e-dani.com
     # Service-level reachability for the shared datastores. Pod metrics lied
     # during the 2026-07-20 node freeze (kubelet dead => stale ready=1); a TCP
     # connect through the Service VIP is the signal consumers actually see.
