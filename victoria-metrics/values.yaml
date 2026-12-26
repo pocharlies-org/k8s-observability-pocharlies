@@ -298,11 +298,24 @@ vmagent:
     # a 30s siguen teniendo 2-4. Esas reglas las genera el chart, asi que
     # ensancharlas seria pelearse con el operador en cada upgrade.
     scrapeInterval: 30s
-    # SC-6096: con vmsingle (arriba). Sin PVC propia: el buffer en memoria se pierde en
-    # el reinicio (segundos de scrapes), las series almacenadas no. Scrapea por red de
-    # pods, le da igual el nodo.
-    nodeSelector:
-      kubernetes.io/hostname: atlantic
+    # INFRA-2156: atlantic es disco rapido y poca CPU; sauvage, mucha CPU y disco lento.
+    # vmagent no tiene PVC (el buffer se pierde en el reinicio: segundos de scrapes) y
+    # escribe por lotes en vmsingle, asi que aguanta los 11 ms entre sitios. Preferencia,
+    # no atadura: si sauvage cae, arranca en otro nodo.
+    tolerations:
+      - key: role
+        operator: Equal
+        value: edge
+        effect: NoSchedule
+    affinity:
+      nodeAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            preference:
+              matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values: [sauvage]
     # INFRA-1600 (SC-6644): cardinalidad registrada. El PVC de vmsingle se llena de
     # INDICE, no de datos retenidos: medido 26-11, data/indexdb = 78,1 Gi de los 80,4 Gi
     # usados (data/small + data/big = 2,3 Gi, lo que corresponde a la retencion de 48 h).

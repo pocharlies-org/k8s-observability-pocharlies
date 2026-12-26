@@ -93,6 +93,9 @@ igual). Necesita Postgres: sin `AURORA_TEST_PG_DSN` se salta en local y **falla 
 
 ## 8. Decisiones y trampas
 
+- `2026-12-26` · INFRA-2156: **reparto entre nodos (orden de Dani): atlantic para lo que pide disco rápido y poca CPU;
+  sauvage para lo que pide mucha CPU y tolera disco lento.** `vmagent` corre en sauvage (tolerancia `role=edge` y
+  preferencia, sin atadura); `vmsingle` sigue en atlantic por su volumen Longhorn.
 - `2026-12-15` · INFRA-1798: **el juez de guardarraíles de Aurora pide `local-flash`** (`GUARDRAILS_LLM_MODEL:
   bedrock/local-flash`), no `qwen38-off`: LiteLLM retira los alias `qwen38-off`/`qwen38-u-off` y el apagado del
   razonamiento pasa a ser `reasoning_effort: none` en la petición. Aurora solo lee el modelo del env y no reenvía ese
