@@ -2050,11 +2050,10 @@ spec:
           # pierde réplicas por debajo de spec, que es lo que de verdad deja sin pasarela a
           # los agentes. Verificado contra vmsingle: no arde en la ventana del rollout
           # (ready 2-4 vs spec 2), sí arde en el corte real del 29-09 08:55Z (ready 0).
-          # 22-12: suma las dos celdas (casa apagada a 0, sirve litellm-ovh) y deja fuera al
-          # canario, que no lleva tráfico. Con solo `litellm` a 0 la alerta no ardería nunca.
-          # INFRA-2046: cuenta también la reserva, o sus pods Ready taparían la caída de casa.
+          # 22-12: deja fuera al canario, que no lleva tráfico.
+          # INFRA-2046: suma casa y reserva, o los pods Ready de la reserva taparían la caída de casa.
           expr: |
-            sum by (namespace) (kube_deployment_spec_replicas{namespace="litellm", deployment=~"litellm|litellm-ovh|litellm-reserva"})
+            sum by (namespace) (kube_deployment_spec_replicas{namespace="litellm", deployment=~"litellm|litellm-reserva"})
               > on(namespace)
             sum by (namespace) (kube_pod_container_status_ready{namespace="litellm", container="litellm", pod!~"litellm-canary-.*"} == bool 1)
           for: 5m
