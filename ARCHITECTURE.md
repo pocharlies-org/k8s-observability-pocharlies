@@ -150,6 +150,10 @@ igual). Necesita Postgres: sin `AURORA_TEST_PG_DSN` se salta en local y **falla 
 - `2026-10-17` · INFRA-910 (Dani): **fuera k8sgpt** (operador, explainer y regla `k8sgpt-degraded`). Lo que detectaba
   (crashloop, Deployments degradados, CronJobs fallidos) ya lo cubren `deployment-degraded`, `workload-degraded` y
   `cron-job-failed`; su IA estaba apagada y el explainer con tope de 24 llamadas al día.
+- `2026-12-25` · SC-8663: excepción a INFRA-882 solo para los nocturnos de CI. El panel de `dgx-infra` empuja
+  `NightlyCIFailed` y la regla `nightly-ci-failed` (`[repo, workflow]`, prefijo `NIGHT`) la convierte en incidente.
+  El stale-reaper no la toca: no pasa por Alertmanager y la daría por zombi con el nocturno todavía en rojo.
+
 - `2026-10-16` · INFRA-882: **sin capa crónica**. Se borran la lista `chronic`, la regla `chronic-debt` y su expansión
   (apply-job, verify-notification-coverage, `alert_routing.py chronic`): tapaba alertas reales (el gmail de Synapse,
   3 h sin consumidor). Una alerta que suena siempre es algo roto (incidente acknowledged con su ticket) o una regla

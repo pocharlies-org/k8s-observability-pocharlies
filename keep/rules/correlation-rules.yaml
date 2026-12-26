@@ -869,6 +869,26 @@ rules:
       ops-watch (fuente `schedules`); el `resolved` lo emite la pasada que vuelve a
       ver un run.
 
+  # Nocturno de CI en rojo (SC-8663): la batería entera que corre cada noche no tiene PR, así que
+  # ningún watcher la ve. Lo emite el panel (incident_notify.report_nightly, dgx-infra) solo para
+  # runs `schedule` de charlies-harness, company-roles y dgx-infra. Excepción a INFRA-882.
+  - ruleName: nightly-ci-failed
+    celQuery: 'name == "NightlyCIFailed"'
+    sqlQuery:
+      sql: "((name = :name_1))"
+      params:
+        name_1: NightlyCIFailed
+    timeframeInSeconds: 1800
+    timeUnit: minutes
+    groupingCriteria: [repo, workflow]
+    createOn: any
+    resolveOn: all_resolved
+    incidentPrefix: NIGHT
+    incidentNameTemplate: "Nocturno de CI en rojo: {{ repo }}/{{ workflow }}"
+    groupDescription: >-
+      La batería nocturna de un repo acabó en rojo. La URL del run va en la descripción de la
+      alerta; el `resolved` sale con el siguiente nocturno en verde.
+
   # Tokens de API de Atlassian con caducidad a <=7 días o ya caducada (INFRA-1263,
   # fuente `tokens-atlassian` de ops-watch sobre el inventario
   # libexec/atlassian-expiry.yaml de x86-host-runtime-pocharlies). Existe porque la
