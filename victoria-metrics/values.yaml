@@ -120,6 +120,7 @@ defaultRules:
       spec:
         labels:
           workload: "{{ $labels.persistentvolumeclaim }}"
+          mesa: sre  # INFRA-2191
     # INFRA-1264: reemplazada por pocharlies-pod-workload
     # (manifests/pod-workload-rules.yaml) con `workload`, por el mismo motivo
     # que KubePodNotReady/KubeContainerWaiting arriba: la copia del chart
