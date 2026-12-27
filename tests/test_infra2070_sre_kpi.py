@@ -15,6 +15,7 @@ class SreKpiCorrelationTests(unittest.TestCase):
             ("NodeCPUHighUsage", "warning"): "kpi-nodo",
             ("NodeMemoryHighUtilization", "warning"): "kpi-nodo",
             ("NodeRootDiskLowOrFilling", "critical"): "kpi-nodo",
+            ("NodeDiskNearEviction", "critical"): "kpi-nodo",
             ("SliServiceDown", "warning"): "kpi-servicio",
             ("BuildkitAmd64CacheOverLimit", "warning"): "kpi-buildkit",
             ("CIRunnerNoJobsStarted", "warning"): "ci-queue-degraded",

@@ -75,6 +75,7 @@ spec:
           labels:
             severity: critical
             area: capacity
+            mesa: sre  # INFRA-2191
           annotations:
             summary: "Disco de mac-build (Mac de compilaciones) al 90 % o más: el entorno de pruebas es lo primero que se rompe"
             description: >-

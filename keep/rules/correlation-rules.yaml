@@ -438,7 +438,8 @@ rules:
       name == "KubeletInstanceUnreachable") &&
       name != "KubeNodeNotReady" && name != "KubeNodeUnreachable" &&
       name != "KubeletInstanceUnreachable" &&
-      !(name in ["NodeCPUHighUsage", "NodeMemoryHighUtilization", "NodeRootDiskLowOrFilling"])
+      !(name in ["NodeCPUHighUsage", "NodeMemoryHighUtilization", "NodeRootDiskLowOrFilling",
+                 "NodeDiskNearEviction"])
     sqlQuery:
       sql: "(((name like :name_1) or (name like :name_2)) and name != :name_3 and name != :name_4 and name != :name_5)"
       params:
@@ -516,13 +517,16 @@ rules:
   # incidente, para que la mesa sre reciba uno por causa y node-degraded no
   # arrastre a sre alertas ajenas. Los de CI van en ci-queue-degraded.
   - ruleName: kpi-nodo
-    celQuery: 'name in ["NodeCPUHighUsage", "NodeMemoryHighUtilization", "NodeRootDiskLowOrFilling"]'
+    celQuery: >-
+      name in ["NodeCPUHighUsage", "NodeMemoryHighUtilization", "NodeRootDiskLowOrFilling",
+               "NodeDiskNearEviction"]
     sqlQuery:
-      sql: "((name in (:name_1, :name_2, :name_3)))"
+      sql: "((name in (:name_1, :name_2, :name_3, :name_4)))"
       params:
         name_1: NodeCPUHighUsage
         name_2: NodeMemoryHighUtilization
         name_3: NodeRootDiskLowOrFilling
+        name_4: NodeDiskNearEviction
     timeframeInSeconds: 1800
     timeUnit: minutes
     groupingCriteria: [alertname, node]
