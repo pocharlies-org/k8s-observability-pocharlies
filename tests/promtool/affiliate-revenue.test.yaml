@@ -1,0 +1,113 @@
+# SKIRM-903: casos de las dos alertas de manifests/rules.yaml (VMRule
+# affiliate-revenue). El `rules` lo extrae tests/test_skirm903_affiliate_revenue_promtool.py
+# del VMRule real. Series sintéticas con las etiquetas que expone la app
+# (`/metrics`, job="affiliate-app" por el Service skirmshop/affiliate-app).
+rule_files:
+  - affiliate-revenue.rules.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    name: un no_unconverted_click dispara AffiliateAttributionFailure
+    input_series:
+      - series: 'affiliate_attribution_failures_total{job="affiliate-app",event="no_unconverted_click",shop="skirmshop-spain.myshopify.com"}'
+        values: '0 0 1x15'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: AffiliateAttributionFailure
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: AffiliateAttributionFailure
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              area: revenue
+              component: affiliate
+              event: no_unconverted_click
+              shop: skirmshop-spain.myshopify.com
+            exp_annotations:
+              summary: "Venta de afiliado sin atribuir (no_unconverted_click) en skirmshop-spain.myshopify.com"
+              description: "El webhook de pedidos registró fallo(s) de atribución (no_unconverted_click) en skirmshop-spain.myshopify.com en los últimos 10 min: un pedido traía un código de tracking que no existe (tc_not_found) o no tenía clic convertible en la ventana (no_unconverted_click). Es una venta de afiliado que se pierde si no se revisa. Pasos en el runbook."
+              runbook_url: "https://github.com/pocharlies-org/k8s-observability-pocharlies/blob/main/docs/runbooks/affiliate-revenue.md"
+
+  - interval: 1m
+    name: un tc_not_found dispara AffiliateAttributionFailure
+    input_series:
+      - series: 'affiliate_attribution_failures_total{job="affiliate-app",event="tc_not_found",shop="skirmshop-spain.myshopify.com"}'
+        values: '0 0 1x15'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: AffiliateAttributionFailure
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: AffiliateAttributionFailure
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              area: revenue
+              component: affiliate
+              event: tc_not_found
+              shop: skirmshop-spain.myshopify.com
+            exp_annotations:
+              summary: "Venta de afiliado sin atribuir (tc_not_found) en skirmshop-spain.myshopify.com"
+              description: "El webhook de pedidos registró fallo(s) de atribución (tc_not_found) en skirmshop-spain.myshopify.com en los últimos 10 min: un pedido traía un código de tracking que no existe (tc_not_found) o no tenía clic convertible en la ventana (no_unconverted_click). Es una venta de afiliado que se pierde si no se revisa. Pasos en el runbook."
+              runbook_url: "https://github.com/pocharlies-org/k8s-observability-pocharlies/blob/main/docs/runbooks/affiliate-revenue.md"
+
+  - interval: 1m
+    name: contador de fallos sin incremento no dispara AffiliateAttributionFailure
+    input_series:
+      - series: 'affiliate_attribution_failures_total{job="affiliate-app",event="no_unconverted_click",shop="skirmshop-spain.myshopify.com"}'
+        values: '2x15'
+      - series: 'affiliate_attribution_failures_total{job="affiliate-app",event="tc_not_found",shop="skirmshop-spain.myshopify.com"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: AffiliateAttributionFailure
+        exp_alerts: []
+
+  - interval: 1m
+    name: clics sin conversiones dispara AffiliateNoConversions tras 1h
+    input_series:
+      - series: 'affiliate_clicks_last_72h{job="affiliate-app",shop="skirmshop-spain.myshopify.com"}'
+        values: '2x70'
+      - series: 'affiliate_commissions_last_72h{job="affiliate-app",shop="skirmshop-spain.myshopify.com"}'
+        values: '0x70'
+    alert_rule_test:
+      - eval_time: 59m
+        alertname: AffiliateNoConversions
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: AffiliateNoConversions
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              area: revenue
+              component: affiliate
+              shop: skirmshop-spain.myshopify.com
+            exp_annotations:
+              summary: "Clics de afiliado sin ninguna conversión en 72 h (skirmshop-spain.myshopify.com)"
+              description: "En skirmshop-spain.myshopify.com hay clics de afiliado registrados en las últimas 72 h y cero comisiones creadas en esa ventana, sostenido 1 h. Puede ser tráfico normal sin compra, o que las ventas con afiliado lleguen sin código ni evento de atribución (el fallo del 21-11). Comparar clics contra pedidos y comisiones en el panel antes de escalar. Pasos en el runbook."
+              runbook_url: "https://github.com/pocharlies-org/k8s-observability-pocharlies/blob/main/docs/runbooks/affiliate-revenue.md"
+
+  - interval: 1m
+    name: con conversiones no dispara AffiliateNoConversions
+    input_series:
+      - series: 'affiliate_clicks_last_72h{job="affiliate-app",shop="skirmshop-spain.myshopify.com"}'
+        values: '2x70'
+      - series: 'affiliate_commissions_last_72h{job="affiliate-app",shop="skirmshop-spain.myshopify.com"}'
+        values: '1x70'
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: AffiliateNoConversions
+        exp_alerts: []
+
+  - interval: 1m
+    name: sin clics no dispara AffiliateNoConversions aunque no haya comisiones
+    input_series:
+      - series: 'affiliate_clicks_last_72h{job="affiliate-app",shop="skirmshop-spain.myshopify.com"}'
+        values: '0x70'
+      - series: 'affiliate_commissions_last_72h{job="affiliate-app",shop="skirmshop-spain.myshopify.com"}'
+        values: '0x70'
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: AffiliateNoConversions
+        exp_alerts: []

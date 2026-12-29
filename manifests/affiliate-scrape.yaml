@@ -1,20 +1,32 @@
-# SKIRM-899: affiliate-app (skirmshop ns) exposes GET /metrics on its http port
-# (server.js + app/lib/http-metrics.mjs) with affiliate_app_http_5xx_total{route}.
-# Without this scrape the AffiliateApp5xxResponses rule has no series to read.
+# SKIRM-903 — scrape de /metrics de la app de afiliados (ns skirmshop).
 #
-# Selector matches the Service created by k8s-shopify-affiliate-pocharlies
-# (base of k8s-shopify-framework-pocharlies + namePrefix affiliate-): labels
-# app.kubernetes.io/instance=affiliate, app.kubernetes.io/part-of=skirmshop.
+# La app expone `affiliate_attribution_failures_total{event,shop}` (contador de
+# los dos fallos que ya se registraban en logs: no_unconverted_click y
+# tc_not_found) y las gauges `affiliate_clicks_last_72h{shop}` /
+# `affiliate_commissions_last_72h{shop}` que calcula de Postgres en cada scrape
+# (SKIRM-903, repo skirmshop-affiliate-api). Antes nada las recogía.
+#
+# Va aquí y no en k8s-shopify-affiliate-pocharlies por el mismo motivo que
+# frigate-scrape.yaml y arc-scrape.yaml: los scrapes de plataforma viven en
+# este repo. El Service `skirmshop/affiliate-app` (puerto `http` -> 3462) lo
+# posee k8s-shopify-framework-pocharlies; el selector va por la etiqueta del
+# Service (`app.kubernetes.io/instance: affiliate`) y el job resultante es el
+# nombre del Service: `affiliate-app` (lo que usan las reglas de
+# manifests/rules.yaml, VMRule affiliate-revenue).
+#
+# No hay NetworkPolicy en skirmshop que tape al vmagent hacia esos pods
+# (medido 29-12-2026: solo control-panel-bff y las de picker/plugins-mcp).
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
   name: affiliate-app
-  namespace: skirmshop
+  namespace: monitoring
 spec:
+  namespaceSelector:
+    matchNames: ["skirmshop"]
   selector:
     matchLabels:
       app.kubernetes.io/instance: affiliate
-      app.kubernetes.io/part-of: skirmshop
   endpoints:
     - port: http
       path: /metrics

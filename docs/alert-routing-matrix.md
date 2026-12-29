@@ -1,6 +1,6 @@
 # Matriz de routing de alertas — estado actual y destino en Keep
 
-Generado el 2026-11-28 por `scripts/alert_routing.py matrix` desde las VMRules del
+Generado el 2026-12-29 por `scripts/alert_routing.py matrix` desde las VMRules del
 clúster `x86-k3s` y las definidas en `manifests/` (SC-1835), simulando el
 matching de Alertmanager sobre `VMAlertmanagerConfig monitoring/synapse-webhook`.
 
@@ -17,16 +17,16 @@ aviso lo decide una regla de correlación de `keep/rules/correlation-rules.yaml`
 
 | destino hoy | series | % |
 |---|---:|---:|
-| keep | 395 | 97% |
+| keep | 402 | 97% |
 | **BLACKHOLE (se descarta)** | 12 | 3% |
-| **TOTAL** | **407** | 100% |
+| **TOTAL** | **414** | 100% |
 
 ### Taxonomía de severidad realmente emitida
 
 | valor | series | ¿lo contempla el árbol? |
 |---|---:|---|
-| `warning` | 245 | sí — catch-all → `keep` |
-| `critical` | 149 | sí — `severity = critical` |
+| `warning` | 255 | sí — catch-all → `keep` |
+| `critical` | 146 | sí — `severity = critical` |
 | `info` | 11 | **no** — cae al receiver raíz |
 | `none` | 2 | **no** — cae al receiver raíz |
 
@@ -38,8 +38,8 @@ LibrePlay, Tracking) que nunca se alineó con el resto.
 
 1. **12 series (3%) no pueden notificar a nadie.**
    Descontando los heartbeats (InfoInhibitor, Watchdog), son 11
-   series ciegas; 2 de ellas están disparadas ahora mismo
-   (11 instancias activas).
+   series ciegas; 3 de ellas están disparadas ahora mismo
+   (17 instancias activas).
    `Watchdog` e `InfoInhibitor` deben seguir sin notificar, pero **sí** tienen que
    llegar a Keep: son la señal de que la ingesta sigue viva.
 
@@ -103,7 +103,7 @@ despiertan a nadie pese a llamarse `page`.
 | alertname | sev | destino hoy | firing |
 |---|---|---|---:|
 | `Dgx3AxisError` | `critical` | keep |  |
-| `Dgx3LlmDown` | `critical` | keep |  |
+| `Dgx3LlmDown` | `critical` | keep | 1 |
 | `Dgx3ProvisionStuck` | `critical` | keep |  |
 
 ### ImageStudio (4)
@@ -119,7 +119,7 @@ despiertan a nadie pese a llamarse `page`.
 
 | alertname | sev | destino hoy | firing |
 |---|---|---|---:|
-| `KeycloakRoleDriftConsecutiveFailures` | `warning` | keep |  |
+| `KeycloakRoleDriftConsecutiveFailures` | `warning` | keep | 1 |
 
 ### Krea2 (3)
 
@@ -146,9 +146,9 @@ despiertan a nadie pese a llamarse `page`.
 | `KubeClientCertificateExpiration` | `warning` | keep |  |
 | `KubeClientErrors` | `warning` | keep |  |
 | `KubeContainerWaiting` | `warning` | keep |  |
-| `KubeDaemonSetMisScheduled` | `warning` | keep | 2 |
+| `KubeDaemonSetMisScheduled` | `warning` | keep |  |
 | `KubeDaemonSetNotScheduled` | `warning` | keep |  |
-| `KubeDaemonSetRolloutStuck` | `warning` | keep | 2 |
+| `KubeDaemonSetRolloutStuck` | `warning` | keep |  |
 | `KubeDeploymentGenerationMismatch` | `warning` | keep |  |
 | `KubeDeploymentRolloutStuck` | `warning` | keep |  |
 | `KubeHpaMaxedOut` | `warning` | keep |  |
@@ -178,8 +178,8 @@ despiertan a nadie pese a llamarse `page`.
 | `KubeStateMetricsWatchErrors` | `critical` | keep |  |
 | `KubeStatefulSetGenerationMismatch` | `warning` | keep |  |
 | `KubeStatefulSetReplicasMismatch` | `warning` | keep |  |
-| `KubeStatefulSetUpdateNotRolledOut` | `warning` | keep |  |
-| `KubeVersionMismatch` | `warning` | keep | 1 |
+| `KubeStatefulSetUpdateNotRolledOut` | `warning` | keep | 1 |
+| `KubeVersionMismatch` | `warning` | keep |  |
 | `KubeletClientCertificateExpiration` | `critical` | keep |  |
 | `KubeletClientCertificateExpiration` | `warning` | keep |  |
 | `KubeletClientCertificateRenewalErrors` | `warning` | keep |  |
@@ -197,7 +197,7 @@ despiertan a nadie pese a llamarse `page`.
 | alertname | sev | destino hoy | firing |
 |---|---|---|---:|
 | `KubernetesDaemonSetUnavailable` | `warning` | keep |  |
-| `KubernetesDeploymentUnavailable` | `critical` | keep | 1 |
+| `KubernetesDeploymentUnavailable` | `critical` | keep |  |
 | `KubernetesStatefulSetUnavailable` | `critical` | keep |  |
 
 ### LabelGeneration (1)
@@ -206,7 +206,7 @@ despiertan a nadie pese a llamarse `page`.
 |---|---|---|---:|
 | `LabelGenerationStuck` | `critical` | keep |  |
 
-### Labels (14)
+### Labels (16)
 
 | alertname | sev | destino hoy | firing |
 |---|---|---|---:|
@@ -216,6 +216,8 @@ despiertan a nadie pese a llamarse `page`.
 | `LabelsFuelSurchargeStale` | `warning` | keep |  |
 | `LabelsFuelSyncFailed` | `warning` | keep |  |
 | `LabelsFuelSyncMissing` | `warning` | keep |  |
+| `LabelsJetStreamConsumerStalled` | `critical` | keep |  |
+| `LabelsNatsMetricsMissing` | `warning` | keep |  |
 | `LabelsValkeyEvictions` | `critical` | keep |  |
 | `LabelsValkeyExporterDown` | `critical` | keep |  |
 | `LabelsValkeyMasterCountInvalid` | `critical` | keep |  |
@@ -246,16 +248,17 @@ despiertan a nadie pese a llamarse `page`.
 | `MCPBackendOOMKilled` | `critical` | keep |  |
 | `MCPGatewayDown` | `critical` | keep |  |
 
-### Node (34 — 3 ciegas)
+### Node (35 — 3 ciegas)
 
 | alertname | sev | destino hoy | firing |
 |---|---|---|---:|
 | `NodeBecomesReadonlyIn3Days` | `warning` | keep |  |
 | `NodeBondingDegraded` | `warning` | keep |  |
 | `NodeCPUHighUsage` | `info` | **BLACKHOLE** |  |
+| `NodeCPUHighUsage` | `warning` | keep |  |
 | `NodeClockNotSynchronising` | `warning` | keep |  |
 | `NodeClockSkewDetected` | `warning` | keep |  |
-| `NodeDiskFilling` | `warning` | keep | 1 |
+| `NodeDiskFilling` | `warning` | keep |  |
 | `NodeDiskIOSaturation` | `warning` | keep |  |
 | `NodeDiskNearEviction` | `critical` | keep |  |
 | `NodeDiskPressure` | `critical` | keep |  |
@@ -278,7 +281,7 @@ despiertan a nadie pese a llamarse `page`.
 | `NodeNetworkTransmitErrs` | `warning` | keep |  |
 | `NodeRAIDDegraded` | `critical` | keep |  |
 | `NodeRAIDDiskFailure` | `warning` | keep |  |
-| `NodeRootDiskLowOrFilling` | `critical` | keep | 1 |
+| `NodeRootDiskLowOrFilling` | `critical` | keep |  |
 | `NodeSystemSaturation` | `warning` | keep |  |
 | `NodeSystemSaturationCompute` | `info` | **BLACKHOLE** |  |
 | `NodeSystemdServiceCrashlooping` | `warning` | keep |  |
@@ -294,7 +297,7 @@ despiertan a nadie pese a llamarse `page`.
 | `PostgresSharedBackupMetricMissing` | `critical` | keep |  |
 | `PostgresSharedBackupStale` | `critical` | keep |  |
 | `PostgresSharedConnectionsCritical` | `critical` | keep |  |
-| `PostgresSharedConnectionsHigh` | `warning` | keep |  |
+| `PostgresSharedConnectionsHigh` | `warning` | keep | 1 |
 | `PostgresSharedIdleInTransaction` | `warning` | keep |  |
 | `PostgresSharedInstancesNotReady` | `critical` | keep |  |
 | `PostgresSharedMetricsMissing` | `warning` | keep |  |
@@ -308,7 +311,7 @@ despiertan a nadie pese a llamarse `page`.
 | `RabbitmqClusterPartition` | `critical` | keep |  |
 | `RabbitmqClusterSizeBelowExpected` | `critical` | keep |  |
 | `RabbitmqContactSyncBacklogAfterWindow` | `warning` | keep |  |
-| `RabbitmqDlqGrowth` | `warning` | keep | 2 |
+| `RabbitmqDlqGrowth` | `warning` | keep |  |
 | `RabbitmqExpensesBacklogAfterWindow` | `warning` | keep |  |
 | `RabbitmqFunctionalQueueNoConsumer` | `warning` | keep |  |
 | `RabbitmqHeadMessageStale` | `critical` | keep |  |
@@ -351,23 +354,22 @@ despiertan a nadie pese a llamarse `page`.
 | `SiiMonthlyReportFailed` | `warning` | keep |  |
 | `SiiMonthlyReportTelemetryMissing` | `warning` | keep |  |
 
-### Synapse (43 — 1 ciegas)
+### Synapse (42 — 1 ciegas)
 
 | alertname | sev | destino hoy | firing |
 |---|---|---|---:|
 | `Synapse2CompanyConsumerAsleep` | `warning` | keep |  |
 | `Synapse2CompanyDlqBacklog` | `warning` | keep |  |
+| `SynapseAdapterOrcaDlq` | `warning` | keep |  |
 | `SynapseAdapterTargetDown` | `warning` | keep |  |
 | `SynapseCompanyConsumerAsleep` | `warning` | keep |  |
 | `SynapseCompanyDlqBacklog` | `warning` | keep |  |
 | `SynapseCoreAbsent` | `critical` | keep |  |
-| `SynapseDLQBacklog` | `warning` | keep | 1 |
+| `SynapseDLQBacklog` | `warning` | keep |  |
 | `SynapseDispatcherNotPublishing` | `critical` | keep |  |
 | `SynapseDown` | `critical` | keep |  |
 | `SynapseDurableRetryBacklogOld` | `critical` | keep |  |
 | `SynapseDurableRetryPending` | `warning` | keep |  |
-| `SynapseGmailDigestFailing` | `warning` | keep |  |
-| `SynapseGmailDigestLoopErroring` | `warning` | keep |  |
 | `SynapseGmailWatchExpired` | `critical` | keep |  |
 | `SynapseGmailWatchRenewerStale` | `critical` | keep |  |
 | `SynapseJanitorArchiveFailing` | `warning` | keep |  |
@@ -429,7 +431,13 @@ despiertan a nadie pese a llamarse `page`.
 | `TrackingIngestionSilent` | `warning` | keep |  |
 | `TrackingPage404Spike` | `critical` | keep |  |
 
-### otros (169 — 3 ciegas)
+### Velero (1)
+
+| alertname | sev | destino hoy | firing |
+|---|---|---|---:|
+| `VeleroBackupStale` | `warning` | keep |  |
+
+### otros (173 — 3 ciegas)
 
 | alertname | sev | destino hoy | firing |
 |---|---|---|---:|
@@ -439,10 +447,12 @@ despiertan a nadie pese a llamarse `page`.
 | `AffiliateAppOOMKilled` | `critical` | keep |  |
 | `AffiliateAppPublicDown` | `critical` | keep |  |
 | `AffiliateAppRestartSpike` | `critical` | keep |  |
+| `AffiliateAttributionFailure` | `warning` | keep |  |
+| `AffiliateNoConversions` | `warning` | keep |  |
 | `AgentGatewayRouteErrorRateHigh` | `warning` | keep |  |
 | `AlertingRulesError` | `warning` | keep |  |
 | `AnalisisPuertaCerrada` | `warning` | keep |  |
-| `AnalisisRevisorParado` | `warning` | keep |  |
+| `AnalisisRevisorParado` | `warning` | keep | 1 |
 | `AnalisisSinMetricas` | `warning` | keep |  |
 | `AtlassianMcpToolDown` | `critical` | keep |  |
 | `AuroraRcaCoverageAbsent` | `warning` | keep |  |
@@ -453,14 +463,16 @@ despiertan a nadie pese a llamarse `page`.
 | `BrainWindowsLlmStalled` | `warning` | keep |  |
 | `BrainWindowsMassDeleteRefused` | `warning` | keep |  |
 | `BuildkitAmd64CacheHigh` | `critical` | keep |  |
+| `BuildkitAmd64CacheOverLimit` | `warning` | keep |  |
 | `CIPoolSaturated` | `warning` | keep |  |
 | `CIQueueExporterBlind` | `warning` | keep |  |
-| `CIQueueJobQueuedTooLong` | `warning` | keep |  |
+| `CIQueueJobQueuedTooLong` | `warning` | keep | 3 |
 | `CIQueueLabelWithoutPool` | `warning` | keep |  |
 | `CIQueueNexusMacQueueStuck` | `warning` | keep |  |
 | `CIQueueSelfHostedJobQueuedTooLong` | `warning` | keep |  |
-| `CIRunnerNoProgress` | `warning` | keep |  |
-| `CPUThrottlingHigh` | `info` | **BLACKHOLE** | 4 |
+| `CIRunnerNoJobsStarted` | `warning` | keep |  |
+| `CIRunnerNoProgress` | `warning` | keep | 2 |
+| `CPUThrottlingHigh` | `info` | **BLACKHOLE** | 6 |
 | `CertManagerCertificateMetricsMissing` | `critical` | keep |  |
 | `CertificateExpiresSoon` | `warning` | keep |  |
 | `CertificateNotReady` | `critical` | keep |  |
@@ -472,10 +484,8 @@ despiertan a nadie pese a llamarse `page`.
 | `CompanyContainerRestart` | `warning` | keep |  |
 | `ConcurrentInsertsHitTheLimit` | `warning` | keep |  |
 | `ConfigurationReloadFailure` | `warning` | keep |  |
-| `CorreoBridgeDespertaresPerdidos` | `warning` | keep |  |
-| `CorreoBridgeMensajesPerdidos` | `warning` | keep |  |
 | `CorreoTokenInvalido` | `warning` | keep |  |
-| `DashProductorAusente` | `warning` | keep |  |
+| `DashProductorAusente` | `warning` | keep | 23 |
 | `DeepSeekTpSpinWaitSuspected` | `critical` | keep |  |
 | `DiskRunsOutOfSpace` | `critical` | keep |  |
 | `DiskRunsOutOfSpaceIn3Days` | `critical` | keep |  |
@@ -492,8 +502,8 @@ despiertan a nadie pese a llamarse `page`.
 | `HighQueueDepth` | `warning` | keep |  |
 | `HomeControlPlaneTCPFailing` | `warning` | keep |  |
 | `IndexDBRecordsDrop` | `critical` | keep |  |
-| `InfoInhibitor` | `none` | **BLACKHOLE** | 5 |
-| `K8sCronJobFailed` | `warning` | keep | 2 |
+| `InfoInhibitor` | `none` | **BLACKHOLE** | 8 |
+| `K8sCronJobFailed` | `warning` | keep | 6 |
 | `KeepBackendAbsent` | `critical` | keep |  |
 | `KeepBackendNotSpread` | `warning` | keep |  |
 | `KeepIngestionDown` | `critical` | keep |  |
@@ -514,13 +524,16 @@ despiertan a nadie pese a llamarse `page`.
 | `MetricNameStatsCacheUtilizationIsTooHigh` | `warning` | keep |  |
 | `OnePasswordQuotaBurn` | `warning` | keep |  |
 | `OnePasswordSyncMetricsAbsent` | `warning` | keep |  |
+| `OrcaAvisosPendientesAntiguos` | `warning` | keep | 1 |
+| `OrcaHomeMensajeHumanoEnEspera` | `warning` | keep |  |
+| `OrcaRespaldoParado` | `warning` | keep |  |
 | `PersistentQueueForReadsIsSaturated` | `warning` | keep |  |
 | `PersistentQueueForWritesIsSaturated` | `warning` | keep |  |
 | `PersistentQueueIsDroppingData` | `critical` | keep |  |
 | `PersistentQueueRunsOutOfSpaceIn12Hours` | `warning` | keep |  |
 | `PersistentQueueRunsOutOfSpaceIn4Hours` | `critical` | keep |  |
 | `PickerSignalsNeverRan` | `warning` | keep |  |
-| `PickerSignalsStale` | `warning` | keep | 1 |
+| `PickerSignalsStale` | `warning` | keep |  |
 | `PlaudDoneWithoutSegments` | `warning` | keep |  |
 | `PlaudMcpPVCFull` | `warning` | keep |  |
 | `PlaudMetricsAbsent` | `warning` | keep |  |
@@ -538,16 +551,13 @@ despiertan a nadie pese a llamarse `page`.
 | `RagCatalogoWebhookStale` | `warning` | keep |  |
 | `ReconcileErrors` | `warning` | keep |  |
 | `RecordingRulesError` | `warning` | keep |  |
-| `RecordingRulesNoData` | `info` | **BLACKHOLE** |  |
+| `RecordingRulesNoData` | `info` | **BLACKHOLE** | 4 |
 | `RejectedRemoteWriteDataBlocksAreDropped` | `warning` | keep |  |
 | `RemoteWriteConnectionIsSaturated` | `warning` | keep |  |
 | `RemoteWriteDroppingData` | `critical` | keep |  |
 | `RemoteWriteErrors` | `warning` | keep |  |
 | `RemoteWriteQueueHighUsage` | `warning` | keep |  |
 | `RowsRejectedOnIngestion` | `warning` | keep |  |
-| `S3DriveMetricsAbsent` | `critical` | keep |  |
-| `S3DriveOffline` | `critical` | keep |  |
-| `S3DriveWriteErrors` | `critical` | keep |  |
 | `SeriesLimitDayReached` | `critical` | keep |  |
 | `SeriesLimitHourReached` | `critical` | keep |  |
 | `ServiceDown` | `critical` | keep |  |
@@ -568,6 +578,8 @@ despiertan a nadie pese a llamarse `page`.
 | `SkirmbooksInvoicingChainTelemetryMissing` | `warning` | keep |  |
 | `SkirmshopAppOOMKilled` | `critical` | keep |  |
 | `SkirmshopAppRestartSpike` | `critical` | keep |  |
+| `SliServiceDown` | `warning` | keep |  |
+| `SparkCx7LinkDown` | `warning` | keep |  |
 | `SparkGpuClockStuckLow` | `warning` | keep |  |
 | `SparkGpuMemoryRetained` | `critical` | keep |  |
 | `SparkUsbPdFwExportStale` | `warning` | keep |  |
@@ -575,20 +587,20 @@ despiertan a nadie pese a llamarse `page`.
 | `StreamAggrDedupFlushTimeout` | `warning` | keep |  |
 | `StreamAggrFlushTimeout` | `warning` | keep |  |
 | `Studio3dJobsStuckWaitingGpu` | `warning` | keep |  |
+| `SynchronousReplicationDegraded` | `warning` | keep |  |
 | `TooHighCPUUsage` | `critical` | keep |  |
 | `TooHighChurnRate` | `warning` | keep |  |
-| `TooHighChurnRate24h` | `warning` | keep |  |
+| `TooHighChurnRate24h` | `warning` | keep | 2 |
 | `TooHighGoroutineSchedulingLatency` | `critical` | keep |  |
 | `TooHighQueryLoad` | `warning` | keep |  |
 | `TooHighSlowInsertsRate` | `warning` | keep |  |
 | `UPSBatteryLow` | `critical` | keep |  |
 | `UPSLowCharge` | `critical` | keep |  |
-| `UPSMetricsAbsent` | `critical` | keep |  |
+| `UPSMetricsAbsent` | `critical` | keep | 1 |
 | `UPSOnBattery` | `critical` | keep |  |
 | `UPSReplaceBattery` | `critical` | keep |  |
 | `UpdateWatchDailyMissing` | `warning` | keep |  |
 | `UpdateWatchDailyStale` | `warning` | keep |  |
-| `VllmLaneRestartLoop` | `critical` | keep | 2 |
 | `VmagentRemoteWriteFailing` | `critical` | keep |  |
 | `VminsertVmstorageConnectionIsSaturated` | `warning` | keep |  |
 | `VmsingleIndexdbFillsDiskIn14Days` | `warning` | keep |  |
@@ -600,6 +612,7 @@ despiertan a nadie pese a llamarse `page`.
 | `WeightResolverDown` | `critical` | keep |  |
 | `WeightResolverMetricMissing` | `critical` | keep |  |
 | `WeightResolverRestartSpike` | `critical` | keep |  |
+| `WhatsAppConnectionFailure` | `critical` | keep |  |
 | `X86Silencioso` | `critical` | keep |  |
 
 ---

@@ -5,12 +5,12 @@ ha devuelto al menos una respuesta 5xx en los últimos 5 minutos. La alerta llev
 la etiqueta `route` con la ruta normalizada (`/portal/referrals`,
 `/api/v1/products/:handle`, `/r/:trackingCode`, …).
 
-Origen de la serie: el propio proceso (`server.js`) cuenta cada respuesta en
-`affiliate_app_http_5xx_total{route}` y la expone en `GET /metrics` (puerto http,
-80 del Service). La scrapea `VMServiceScrape skirmshop/affiliate-app`
-(`manifests/affiliate-scrape.yaml`). No incluye `/health`, `/healthz` ni
-`/metrics`: si el probe falla, la alerta es `AffiliateAppPublicDown` o
-`AffiliateAppNotReady`, no ésta.
+Origen de la serie: el servidor de la app (`server.js`, `app/lib/http-metrics.mjs`)
+cuenta cada respuesta en `affiliate_app_http_5xx_total{route}` y la sirve en el
+mismo `GET /metrics` que ya scrapea `VMServiceScrape monitoring/affiliate-app`
+(`manifests/affiliate-scrape.yaml`, job `affiliate-app`, SKIRM-903). No incluye
+`/health`, `/healthz` ni `/metrics`: si el probe falla, la alerta es
+`AffiliateAppPublicDown` o `AffiliateAppNotReady`, no ésta.
 
 ## Qué mirar primero
 
