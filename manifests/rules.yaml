@@ -1889,6 +1889,28 @@ spec:
           annotations:
             summary: "Affiliate /health latency high"
             description: "affiliate.skirmshop.es/health averaged {{ $value | humanizeDuration }} over 5m (>2s). Likely GC stalls (heap growth) or cross-node DB/Redis latency; readiness flapping tends to follow."
+    - name: affiliate-app.http
+      rules:
+        # SKIRM-899: 5xx responses per route, counted by the app itself
+        # (GET /metrics -> affiliate_app_http_5xx_total, scrape
+        # manifests/affiliate-scrape.yaml, job affiliate-app, SKIRM-903).
+        # The 2026-12-22 P2035 on /portal/referrals left /health at 200 and
+        # pods Ready: none of the existing rules saw it. One 5xx is enough
+        # (the failure was a single affiliate opening the page); increase()
+        # over 5m keeps it firing ~5m and resolves on its own. Routes are
+        # normalised by the app (:handle, :trackingCode, :id); /health and
+        # /healthz are excluded so this never doubles AffiliateAppPublicDown /
+        # AffiliateAppNotReady.
+        - alert: AffiliateApp5xxResponses
+          expr: sum by (route) (increase(affiliate_app_http_5xx_total{job="affiliate-app"}[5m])) > 0
+          labels:
+            severity: critical
+            area: availability
+            component: affiliate
+          annotations:
+            summary: "Affiliate app returned 5xx on {{ $labels.route }}"
+            description: "affiliate.skirmshop.es answered {{ $value }} 5xx response(s) on route {{ $labels.route }} in the last 5m. Look first at the app logs for event=error_boundary (error_boundary.response / error_boundary.exception) filtered by that route: kubectl -n skirmshop logs deploy/affiliate-app --since=15m | grep error_boundary. If /health was 200 and pods are Ready, the fault is the route's loader/query (Prisma P20xx, upstream); if not, this is AffiliateAppPublicDown/NotReady."
+            runbook_url: "https://github.com/pocharlies-org/k8s-observability-pocharlies/blob/main/docs/runbooks/affiliate-app-5xx.md"
     - name: affiliate-app.runtime
       rules:
         # Edge-triggered: last termination was OOMKilled AND a restart happened in
