@@ -132,6 +132,9 @@ resources:
   - manifests/orca-avisos-rules.yaml
   # INFRA-2070: indicadores de SRE (sondas de Orca y del panel DGX, y SliServiceDown).
   - manifests/sli-services.yaml
+  # SKIRM-899: scrape de /metrics de affiliate-app; la regla AffiliateApp5xxResponses
+  # (manifests/rules.yaml, grupo affiliate-app.http) lee affiliate_app_http_5xx_total.
+  - manifests/affiliate-scrape.yaml
 
 # Las reglas de correlación se montan como fichero en el Job que las aplica, en
 # vez de duplicarse inline: keep/rules/correlation-rules.yaml sigue siendo la

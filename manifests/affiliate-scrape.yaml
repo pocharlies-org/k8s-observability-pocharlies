@@ -1,0 +1,22 @@
+# SKIRM-899: affiliate-app (skirmshop ns) exposes GET /metrics on its http port
+# (server.js + app/lib/http-metrics.mjs) with affiliate_app_http_5xx_total{route}.
+# Without this scrape the AffiliateApp5xxResponses rule has no series to read.
+#
+# Selector matches the Service created by k8s-shopify-affiliate-pocharlies
+# (base of k8s-shopify-framework-pocharlies + namePrefix affiliate-): labels
+# app.kubernetes.io/instance=affiliate, app.kubernetes.io/part-of=skirmshop.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: affiliate-app
+  namespace: skirmshop
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: affiliate
+      app.kubernetes.io/part-of: skirmshop
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s

@@ -1,0 +1,52 @@
+# Casos de AffiliateApp5xxResponses (SKIRM-899, promtool test rules).
+# La serie la publica el propio affiliate-app en GET /metrics y la scrapea
+# manifests/affiliate-scrape.yaml. Un 5xx en /portal/referrals (el P2035 del
+# 22-12-2026) debe disparar con la ruta; el tráfico normal (contador a 0) no.
+rule_files:
+  - skirm-899-affiliate-5xx.rules.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    name: 5xx en /portal/referrals dispara AffiliateApp5xxResponses con la ruta
+    input_series:
+      - series: 'affiliate_app_http_5xx_total{route="/portal/referrals"}'
+        values: '0 0 0 1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: AffiliateApp5xxResponses
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: AffiliateApp5xxResponses
+        exp_alerts:
+          - exp_labels: {severity: critical, area: availability, component: affiliate, route: "/portal/referrals"}
+            exp_annotations:
+              summary: "Affiliate app returned 5xx on /portal/referrals"
+              description: "affiliate.skirmshop.es answered 1 5xx response(s) on route /portal/referrals in the last 5m. Look first at the app logs for event=error_boundary (error_boundary.response / error_boundary.exception) filtered by that route: kubectl -n skirmshop logs deploy/affiliate-app --since=15m | grep error_boundary. If /health was 200 and pods are Ready, the fault is the route's loader/query (Prisma P20xx, upstream); if not, this is AffiliateAppPublicDown/NotReady."
+              runbook_url: "https://github.com/pocharlies-org/k8s-observability-pocharlies/blob/main/docs/runbooks/affiliate-app-5xx.md"
+  - interval: 1m
+    name: tráfico normal (contador de 5xx a 0) no dispara
+    input_series:
+      - series: 'affiliate_app_http_5xx_total{route="/portal/referrals"}'
+        values: '0x10'
+      - series: 'affiliate_app_http_5xx_total{route="/portal/dashboard"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AffiliateApp5xxResponses
+        exp_alerts: []
+  - interval: 1m
+    name: solo la ruta con 5xx alerta (dashboard en 0 no)
+    input_series:
+      - series: 'affiliate_app_http_5xx_total{route="/portal/referrals"}'
+        values: '0 0 0 1 1 1'
+      - series: 'affiliate_app_http_5xx_total{route="/portal/dashboard"}'
+        values: '0x12'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AffiliateApp5xxResponses
+        exp_alerts:
+          - exp_labels: {severity: critical, area: availability, component: affiliate, route: "/portal/referrals"}
+            exp_annotations:
+              summary: "Affiliate app returned 5xx on /portal/referrals"
+              description: "affiliate.skirmshop.es answered 1 5xx response(s) on route /portal/referrals in the last 5m. Look first at the app logs for event=error_boundary (error_boundary.response / error_boundary.exception) filtered by that route: kubectl -n skirmshop logs deploy/affiliate-app --since=15m | grep error_boundary. If /health was 200 and pods are Ready, the fault is the route's loader/query (Prisma P20xx, upstream); if not, this is AffiliateAppPublicDown/NotReady."
+              runbook_url: "https://github.com/pocharlies-org/k8s-observability-pocharlies/blob/main/docs/runbooks/affiliate-app-5xx.md"
