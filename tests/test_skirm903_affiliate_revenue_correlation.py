@@ -1,40 +1,35 @@
-"""Contract for the affiliate revenue correlation rule (SKIRM-903).
+"""SKIRM-903 — contrato de la regla de correlación `affiliate-revenue`.
 
-The two alerts of the VMRule ``affiliate-revenue`` arrive as ``warning``; without
-a correlation rule Keep records them and stays silent. ``affiliate-revenue`` turns
-them into one incident per alertname. Shared checks: ``keep_correlation.CorrelationContract``.
-Hermetic: no kubectl, no network.
+Las dos alertas de revenue de afiliados (VMRule `affiliate-revenue` en
+manifests/rules.yaml) son warning: sin regla propia Keep las guarda y no avisa.
+Los alias importados aquí son los de `keep_correlation`, el contrato común.
 """
 
-from pathlib import Path
 import unittest
+from pathlib import Path
 
-from keep_correlation import CorrelationContract
+from keep_correlation import CorrelationContract, vmrule_alerts
 
-REPO = Path(__file__).resolve().parents[1]
+MANIFESTS_DIR = Path(__file__).resolve().parent.parent / "manifests"
 
 
 class AffiliateRevenueCorrelationTests(CorrelationContract, unittest.TestCase):
     RULE = "affiliate-revenue"
-    VMRULE_FILE = REPO / "manifests" / "rules.yaml"
+    VMRULE_FILE = MANIFESTS_DIR / "rules.yaml"
     VMRULE = "affiliate-revenue"
     INCIDENT_NAME = "Afiliados: {{ alertname }}"
 
-    def test_the_vmrule_has_the_two_warnings(self):
+    def test_vmrule_has_two_warnings(self):
         self.assertEqual(
             self.alerts,
-            {
-                "AffiliateAttributionFailure": "warning",
-                "AffiliateNoConversions": "warning",
-            },
+            {"AffiliateAttributionFailure": "warning", "AffiliateNoConversions": "warning"},
         )
 
-    def test_alerts_carry_revenue_area_and_runbook(self):
-        from keep_correlation import vmrule_alerts
-
-        for name, labels in vmrule_alerts(self.VMRULE_FILE, self.VMRULE).items():
-            self.assertEqual(labels.get("area"), "revenue", name)
-            self.assertEqual(labels.get("component"), "affiliate", name)
+    def test_labels_and_runbook(self):
+        labels = vmrule_alerts(self.VMRULE_FILE, self.VMRULE)
+        for name, rule_labels in labels.items():
+            self.assertEqual(rule_labels.get("area"), "revenue", name)
+            self.assertEqual(rule_labels.get("component"), "affiliate", name)
 
 
 if __name__ == "__main__":
