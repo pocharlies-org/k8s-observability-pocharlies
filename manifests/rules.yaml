@@ -3717,3 +3717,58 @@ spec:
               espera: el 11-12-2026 eso dejo 114-116 backends en SyncRep y tumbo
               dgx-dashboard, LiteLLM y el SSO. Mira pg_stat_replication y
               pg_stat_activity en el primario (postgres-shared-nvme-2).
+---
+# SKIRM-903 — aviso de revenue de afiliados. La app de afiliados ya registraba
+# attribution.no_unconverted_click y attribution.tc_not_found en logs
+# (app/services/commission/order-attribution.server.ts) y nadie los miraba; ahora
+# salen como contador por GET /metrics (manifests/affiliate-scrape.yaml) y como
+# gauges de conversión calculadas de Postgres en cada scrape (clics y comisiones
+# de las últimas 72 h). La señal de conversión es la que habría visto el fallo
+# del 21-11: esos pedidos llegaban sin código de tracking y no emitían ninguno
+# de los dos eventos de atribución — solo «hay clics y ninguna conversión».
+#
+# Umbral y ventana acordados (SKIRM-903): la gauge ya es una ventana deslizante
+# de 72 h (3 días) de clics y comisiones; la alerta salta cuando en esa ventana
+# hay algún clic y CERO comisiones, sostenido 1 h. Los eventos de atribución
+# avisan con cualquier incremento en 10 min (un pedido con código malo o sin
+# clic convertible es una venta perdida para el afiliado).
+#
+# Las dos son warning, area: revenue, component: affiliate. Keep las convierte en
+# incidente con la regla de correlación `affiliate-revenue`
+# (keep/rules/correlation-rules.yaml). Runbook:
+# docs/runbooks/affiliate-revenue.md.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: affiliate-revenue
+  namespace: monitoring
+spec:
+  groups:
+    - name: affiliate-app.revenue
+      rules:
+        - alert: AffiliateAttributionFailure
+          expr: sum by (shop, event) (increase(affiliate_attribution_failures_total{job="affiliate-app"}[10m])) > 0
+          for: 1m
+          labels:
+            severity: warning
+            area: revenue
+            component: affiliate
+          annotations:
+            summary: "Venta de afiliado sin atribuir ({{ $labels.event }}) en {{ $labels.shop }}"
+            description: "El webhook de pedidos registró fallo(s) de atribución ({{ $labels.event }}) en {{ $labels.shop }} en los últimos 10 min: un pedido traía un código de tracking que no existe (tc_not_found) o no tenía clic convertible en la ventana (no_unconverted_click). Es una venta de afiliado que se pierde si no se revisa. Pasos en el runbook."
+            runbook_url: "https://github.com/pocharlies-org/k8s-observability-pocharlies/blob/main/docs/runbooks/affiliate-revenue.md"
+        - alert: AffiliateNoConversions
+          expr: |
+            max by (shop) (affiliate_clicks_last_72h{job="affiliate-app"}) > 0
+            and on (shop)
+            max by (shop) (affiliate_commissions_last_72h{job="affiliate-app"}) == 0
+          for: 1h
+          labels:
+            severity: warning
+            area: revenue
+            component: affiliate
+          annotations:
+            summary: "Clics de afiliado sin ninguna conversión en 72 h ({{ $labels.shop }})"
+            description: "En {{ $labels.shop }} hay clics de afiliado registrados en las últimas 72 h y cero comisiones creadas en esa ventana, sostenido 1 h. Puede ser tráfico normal sin compra, o que las ventas con afiliado lleguen sin código ni evento de atribución (el fallo del 21-11). Comparar clics contra pedidos y comisiones en el panel antes de escalar. Pasos en el runbook."
+            runbook_url: "https://github.com/pocharlies-org/k8s-observability-pocharlies/blob/main/docs/runbooks/affiliate-revenue.md"
+

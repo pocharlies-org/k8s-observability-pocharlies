@@ -89,6 +89,9 @@ resources:
   # mismo motivo que arc-scrape.yaml: los scrapes y reglas de plataforma viven en este repo.
   - manifests/frigate-scrape.yaml
   - manifests/frigate-rules.yaml
+  # SKIRM-903: scrape de /metrics de la app de afiliados (ns skirmshop) para los
+  # avisos de revenue (VMRule affiliate-revenue en manifests/rules.yaml).
+  - manifests/affiliate-scrape.yaml
   # INFRA-1477: el application-controller de ArgoCD emitía argocd_app_info desde
   # siempre y nadie la scrapeaba (0 series en VM, medido 19-11). El scrape + la
   # regla de app ATASCADA OutOfSync con automated >24 h, por el mismo motivo que

@@ -813,6 +813,28 @@ rules:
       (manifests/frigate-rules.yaml). Fuente: frigate_* de /api/metrics y
       kubelet_volume_stats_* del PVC frigate-media.
 
+  # SKIRM-903: avisos de revenue de afiliados. Las dos alertas de la VMRule
+  # affiliate-revenue (manifests/rules.yaml) son `warning` y, sin esta regla,
+  # Keep las registra y calla: una venta de afiliado sin atribuir o unos días
+  # con clics y cero conversiones no avisarían a nadie. Por nombre exacto (los
+  # AffiliateApp* existentes no entran). groupingCriteria con alertname, como el
+  # resto: una abierta no deja muda a la otra.
+  - ruleName: affiliate-revenue
+    celQuery: 'name in ["AffiliateAttributionFailure", "AffiliateNoConversions"]'
+    sqlQuery: {"sql": "((name in (:name_1, :name_2)))", "params": {"name_1": "AffiliateAttributionFailure", "name_2": "AffiliateNoConversions"}}
+    timeframeInSeconds: 1800
+    timeUnit: minutes
+    groupingCriteria: [alertname]
+    createOn: any
+    resolveOn: all_resolved
+    incidentPrefix: AFL
+    incidentNameTemplate: "Afiliados: {{ alertname }}"
+    groupDescription: >-
+      Ventas de afiliado sin atribuir (eventos no_unconverted_click o
+      tc_not_found de la app de afiliados) o clics registrados sin ninguna
+      conversión en 72 h (manifests/rules.yaml, VMRule affiliate-revenue).
+      Fuente: /metrics de affiliate-app scrapeado por manifests/affiliate-scrape.yaml.
+
   # Familia mac-build (DGX-1401, off-cluster): `mac_build_disk_*` empujadas por el
   # LaunchAgent com.e-dani.disk-metric de mac-build (scripts/mac-build-disk-metric.sh en
   # dgx-infra) y la sonda de presencia `mac_build_awake` del timer mac-build-presence del
