@@ -16,13 +16,24 @@ tests:
           - exp_labels: {severity: warning, area: infra, mesa: sre}
             exp_annotations:
               summary: "CI parada: hay cola y no arranca ningún trabajo"
-              description: "KPI de CI viva (INFRA-2070): hay trabajos en cola desde hace más de 10 min y ARC no ha arrancado ninguno en 10 min. Objetivo: ninguna parada de más de 15 min. Mirar: `kubectl get autoscalingrunnersets,autoscalinglisteners -A` (estado Outdated) y los logs del controller en `arc-systems`."
+              description: "KPI de CI viva (INFRA-2070): hay trabajos en cola desde hace más de 10 min y ni ARC ni los runners fijos trabajan. Objetivo: ninguna parada de más de 15 min. Mirar: `kubectl -n arc-runners get deploy` (runner-fijo-*) y los logs de su contenedor `registro`; en ARC, `kubectl get autoscalingrunnersets,autoscalinglisteners -A` y el controller en `arc-systems`."
   - interval: 1m
     input_series:
       - series: 'ci_queue_oldest_queued_job_age_seconds{label="arc-k8s",pool="pool",repo="r"}'
         values: '900+60x30'
       - series: 'gha_started_jobs_total{name="arc-k8s"}'
         values: '0+1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: CIRunnerNoJobsStarted
+        exp_alerts: []
+  # INFRA-2080: ARC a 0 pero un runner fijo trabajando (1 nucleo) -> no hay parada.
+  - interval: 1m
+    input_series:
+      - series: 'ci_queue_oldest_queued_job_age_seconds{label="arc-k8s",pool="pool",repo="r"}'
+        values: '900+60x30'
+      - series: 'container_cpu_usage_seconds_total{namespace="arc-runners",pod="runner-fijo-docker-a",container="runner"}'
+        values: '0+60x30'
     alert_rule_test:
       - eval_time: 20m
         alertname: CIRunnerNoJobsStarted
