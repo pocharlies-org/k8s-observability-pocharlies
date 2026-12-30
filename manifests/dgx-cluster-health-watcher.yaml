@@ -125,7 +125,6 @@ data:
     report_active_vllm_on_node nvidia-dgx DGX1
     report_active_vllm_on_node gx10-ec3d DGX2
     report_pod_app bge-m3-embedding bge-m3-embedding true
-    report_pod_app bge-reranker bge-reranker true
 
     add_line ""
     add_line "Xid / NVRM (last 12h)"

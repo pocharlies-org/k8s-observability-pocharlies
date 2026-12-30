@@ -27,29 +27,27 @@ tests:
               summary: "LLM pool Service has no ready endpoint"
               description: >-
                 The bge-embedding pool Service has no ready endpoint, so everything that
-                embeds or reranks (brain, litellm, openclaw) is failing and there is no
-                CPU fallback. Note this fires on zero ENDPOINTS, not zero replicas:
+                embeds or reranks (brain, litellm, openclaw) is failing. Note this fires on zero ENDPOINTS, not zero replicas:
                 healthy pods sitting next to a Service whose label selector (bge-pool)
                 matches none of them looks exactly like this, and the brain will answer
                 200 with zero sources rather than erroring. Check `kubectl get
-                endpointslices -n llm | grep bge` first, then the pods' bge-pool label,
+                endpointslices -A | grep -E 'bge|hindsight-rerank'` first, then the pods' bge-pool label,
                 then the KEDA ScaledObjects and whether the gpu_arbiter preempted a half.
           - exp_labels:
               namespace: llm
               severity: critical
               area: kubernetes
               workload_class: llm-pool
-              pool: bge-reranker
+              pool: hs-rerank
             exp_annotations:
               summary: "LLM pool Service has no ready endpoint"
               description: >-
-                The bge-reranker pool Service has no ready endpoint, so everything that
-                embeds or reranks (brain, litellm, openclaw) is failing and there is no
-                CPU fallback. Note this fires on zero ENDPOINTS, not zero replicas:
+                The hs-rerank pool Service has no ready endpoint, so everything that
+                embeds or reranks (brain, litellm, openclaw) is failing. Note this fires on zero ENDPOINTS, not zero replicas:
                 healthy pods sitting next to a Service whose label selector (bge-pool)
                 matches none of them looks exactly like this, and the brain will answer
                 200 with zero sources rather than erroring. Check `kubectl get
-                endpointslices -n llm | grep bge` first, then the pods' bge-pool label,
+                endpointslices -A | grep -E 'bge|hindsight-rerank'` first, then the pods' bge-pool label,
                 then the KEDA ScaledObjects and whether the gpu_arbiter preempted a half.
 
   - interval: 1m
@@ -69,7 +67,7 @@ tests:
         values: '1x12'
       - series: 'kube_endpointslice_endpoints{namespace="llm",endpointslice="bge-m3-embedding-abcde",ready="true"}'
         values: '0x12'
-      - series: 'kube_endpointslice_endpoints{namespace="llm",endpointslice="bge-reranker-fghij",ready="true"}'
+      - series: 'kube_endpointslice_endpoints{namespace="hindsight",endpointslice="hindsight-rerank-fghij",ready="true"}'
         values: '0x12'
     alert_rule_test:
       - eval_time: 10m
@@ -85,29 +83,27 @@ tests:
               summary: "LLM pool Service has no ready endpoint"
               description: >-
                 The bge-embedding pool Service has no ready endpoint, so everything that
-                embeds or reranks (brain, litellm, openclaw) is failing and there is no
-                CPU fallback. Note this fires on zero ENDPOINTS, not zero replicas:
+                embeds or reranks (brain, litellm, openclaw) is failing. Note this fires on zero ENDPOINTS, not zero replicas:
                 healthy pods sitting next to a Service whose label selector (bge-pool)
                 matches none of them looks exactly like this, and the brain will answer
                 200 with zero sources rather than erroring. Check `kubectl get
-                endpointslices -n llm | grep bge` first, then the pods' bge-pool label,
+                endpointslices -A | grep -E 'bge|hindsight-rerank'` first, then the pods' bge-pool label,
                 then the KEDA ScaledObjects and whether the gpu_arbiter preempted a half.
           - exp_labels:
               namespace: llm
               severity: critical
               area: kubernetes
               workload_class: llm-pool
-              pool: bge-reranker
+              pool: hs-rerank
             exp_annotations:
               summary: "LLM pool Service has no ready endpoint"
               description: >-
-                The bge-reranker pool Service has no ready endpoint, so everything that
-                embeds or reranks (brain, litellm, openclaw) is failing and there is no
-                CPU fallback. Note this fires on zero ENDPOINTS, not zero replicas:
+                The hs-rerank pool Service has no ready endpoint, so everything that
+                embeds or reranks (brain, litellm, openclaw) is failing. Note this fires on zero ENDPOINTS, not zero replicas:
                 healthy pods sitting next to a Service whose label selector (bge-pool)
                 matches none of them looks exactly like this, and the brain will answer
                 200 with zero sources rather than erroring. Check `kubectl get
-                endpointslices -n llm | grep bge` first, then the pods' bge-pool label,
+                endpointslices -A | grep -E 'bge|hindsight-rerank'` first, then the pods' bge-pool label,
                 then the KEDA ScaledObjects and whether the gpu_arbiter preempted a half.
 
   - interval: 1m
@@ -117,7 +113,7 @@ tests:
         values: '1x12'
       - series: 'kube_endpointslice_endpoints{namespace="llm",endpointslice="bge-m3-embedding-abcde",ready="true"}'
         values: '1x12'
-      - series: 'kube_endpointslice_endpoints{namespace="llm",endpointslice="bge-reranker-fghij",ready="true"}'
+      - series: 'kube_endpointslice_endpoints{namespace="hindsight",endpointslice="hindsight-rerank-fghij",ready="true"}'
         values: '1x12'
     alert_rule_test:
       - eval_time: 10m

@@ -131,6 +131,8 @@ spec:
         # be declared at zero forever without paging. The reranker pool is served
         # by bge-reranker-cpu today. Do not write a Deployment name here without
         # checking it exists in the metric first.
+        # 2026-12-30 (Dani): bge-reranker(-cpu) retired; hs-rerank-1 (hindsight/hindsight-rerank) replaces it and is
+        # watched by LlmPoolCapabilityUnavailable below (pool hs-rerank).
         # 2026-11-17 (SC-5765): zero is no longer ALWAYS wrong for the voice pair.
         # The gpu arbiter stops stt-turbo + omnivoice-tts-nvfp4 on purpose while
         # TP=2 restarts (DGX-899 hold), while a queue lease evicts them
@@ -147,7 +149,7 @@ spec:
         # the unless moves it onto namespace before matching.
         - alert: LlmResidentScaledToZero
           expr: |
-            (kube_deployment_spec_replicas{namespace="llm",deployment=~"omnivoice-audio|omnivoice-tts-nvfp4|stt-turbo|bge-m3-embedding|bge-reranker-cpu"} == 0)
+            (kube_deployment_spec_replicas{namespace="llm",deployment=~"omnivoice-audio|omnivoice-tts-nvfp4|stt-turbo|bge-m3-embedding"} == 0)
             unless on(namespace, deployment)
               label_replace(max by (exported_namespace, deployment) (gpu_arbiter_resident_held == 1), "namespace", "$1", "exported_namespace", "(.*)")
           for: 15m
@@ -213,8 +215,8 @@ spec:
               )
               or
               label_replace(
-                kube_endpointslice_endpoints{namespace="llm",endpointslice=~"bge-reranker-[a-z0-9]+",ready="true"},
-                "pool", "bge-reranker", "endpointslice", ".*"
+                kube_endpointslice_endpoints{namespace="hindsight",endpointslice=~"hindsight-rerank-[a-z0-9]+",ready="true"},
+                "pool", "hs-rerank", "endpointslice", ".*"
               )
               or
               label_replace(
@@ -224,9 +226,9 @@ spec:
               ) * 0
               or
               label_replace(
-                absent(kube_endpointslice_endpoints{namespace="llm",endpointslice=~"bge-reranker-[a-z0-9]+",ready="true"})
+                absent(kube_endpointslice_endpoints{namespace="hindsight",endpointslice=~"hindsight-rerank-[a-z0-9]+",ready="true"})
                 and on() (up{job="kube-state-metrics"} == 1),
-                "pool", "bge-reranker", "", ""
+                "pool", "hs-rerank", "", ""
               ) * 0
             ) == 0
           for: 5m
@@ -237,7 +239,7 @@ spec:
             workload_class: llm-pool
           annotations:
             summary: "LLM pool Service has no ready endpoint"
-            description: "The {{ $labels.pool }} pool Service has no ready endpoint, so everything that embeds or reranks (brain, litellm, openclaw) is failing and there is no CPU fallback. Note this fires on zero ENDPOINTS, not zero replicas: healthy pods sitting next to a Service whose label selector (bge-pool) matches none of them looks exactly like this, and the brain will answer 200 with zero sources rather than erroring. Check `kubectl get endpointslices -n llm | grep bge` first, then the pods' bge-pool label, then the KEDA ScaledObjects and whether the gpu_arbiter preempted a half."
+            description: "The {{ $labels.pool }} pool Service has no ready endpoint, so everything that embeds or reranks (brain, litellm, openclaw) is failing. Note this fires on zero ENDPOINTS, not zero replicas: healthy pods sitting next to a Service whose label selector (bge-pool) matches none of them looks exactly like this, and the brain will answer 200 with zero sources rather than erroring. Check `kubectl get endpointslices -A | grep -E 'bge|hindsight-rerank'` first, then the pods' bge-pool label, then the KEDA ScaledObjects and whether the gpu_arbiter preempted a half."
         - alert: KubernetesStatefulSetUnavailable
           expr: kube_statefulset_replicas > kube_statefulset_status_replicas_ready
           for: 5m
@@ -402,42 +404,31 @@ spec:
         #     embedder realmente degradado con el reranker ocupado queda
         #     cubierto por LlmPoolCapabilityUnavailable y por el gate del
         #     propio reranker.
+        # 2026-12-30: bge-reranker retired, the gate only covers the embedder.
         - alert: BgePoolLatencyAboveGate
           expr: |
             histogram_quantile(0.99, sum by (le, service) (
-              rate(tei_request_duration_seconds_bucket{namespace="llm",service=~"bge-m3-embedding|bge-reranker"}[15m])
+              rate(tei_request_duration_seconds_bucket{namespace="llm",service="bge-m3-embedding"}[15m])
             )) > on(service) (
               label_replace(vector(2), "service", "bge-m3-embedding", "", "")
-              or
-              label_replace(vector(3), "service", "bge-reranker", "", "")
             )
             and on(service) (
-              sum by (service) (rate(tei_request_duration_seconds_count{namespace="llm",service=~"bge-m3-embedding|bge-reranker"}[15m])) > 0.003
+              sum by (service) (rate(tei_request_duration_seconds_count{namespace="llm",service="bge-m3-embedding"}[15m])) > 0.003
             )
             and on(service) (
               histogram_quantile(0.5, sum by (le, service) (
-                rate(tei_request_duration_seconds_bucket{namespace="llm",service=~"bge-m3-embedding|bge-reranker"}[15m])
+                rate(tei_request_duration_seconds_bucket{namespace="llm",service="bge-m3-embedding"}[15m])
               )) > on(service) (
                 label_replace(vector(0.5), "service", "bge-m3-embedding", "", "")
-                or
-                label_replace(vector(1), "service", "bge-reranker", "", "")
               )
             )
             unless on(service) (
               (
-                sum by (service) (rate(tei_texts_total{namespace="llm",service=~"bge-m3-embedding|bge-reranker"}[15m]))
+                sum by (service) (rate(tei_texts_total{namespace="llm",service="bge-m3-embedding"}[15m]))
                 /
-                sum by (service) (rate(tei_requests_total{namespace="llm",service=~"bge-m3-embedding|bge-reranker"}[15m]))
+                sum by (service) (rate(tei_requests_total{namespace="llm",service="bge-m3-embedding"}[15m]))
               ) > on(service) (
                 label_replace(vector(5), "service", "bge-m3-embedding", "", "")
-                or
-                label_replace(vector(60), "service", "bge-reranker", "", "")
-              )
-            )
-            unless on(service) (
-              label_replace(
-                sum(rate(tei_request_duration_seconds_sum{namespace="llm",service="bge-reranker"}[15m])) > 0.2,
-                "service", "bge-m3-embedding", "", ""
               )
             )
           for: 10m
@@ -451,13 +442,11 @@ spec:
             summary: "Pool BGE {{ $labels.service }}: p99 por encima del gate"
             description: >-
               El p99 de {{ $labels.service }} es {{ $value | humanizeDuration }}
-              sostenido 10 minutos CON la mediana tambien elevada (p50 > 0.5 s
-              embedder / > 1 s reranker; gate: 2 s embedder, 3 s reranker;
-              anulado durante ingesta masiva: >=5 textos/peticion embedder,
-              >=60 reranker, y durante saturacion del reranker en el caso del
-              embedder). Comprueba el residente real detras del Service:
+              sostenido 10 minutos CON la mediana tambien elevada (p50 > 0.5 s;
+              gate: 2 s; anulado durante ingesta masiva: >=5 textos/peticion).
+              Comprueba el residente real detras del Service:
               `kubectl get endpointslices -n llm | grep bge` y luego los pods
-              (CPU del reranker en x86, `kubectl top pod -n llm | grep bge`).
+              (`kubectl top pod -n llm | grep bge`).
               El incidente del 14-08 (vectores truncados a 512) se parecio a
               esto visto desde el embedder; el de hoy (reranker CPU con
               timeouts, ArgoCD verde) se ve desde aqui.
