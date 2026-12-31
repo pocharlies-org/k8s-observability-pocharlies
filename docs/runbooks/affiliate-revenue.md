@@ -31,9 +31,10 @@ Si los eventos son de pruebas internas (tienda `ymimst-yh`), no hay acción.
 
 ## AffiliateNoConversions
 
-En las últimas 72 h hay clics y cero comisiones creadas, sostenido 1 h. Este es
-el patrón del incidente del 21-11 (ventas que llegan sin código ni evento de
-atribución):
+En las últimas 72 h hay clics y cero comisiones creadas, sostenido 1 h. La
+tienda de pruebas interna `ymimst-yh.myshopify.com` está excluida en la regla
+(INFRA-2484); las tiendas reales siguen avisando igual. Este es el patrón del
+incidente del 21-11 (ventas que llegan sin código ni evento de atribución):
 
 1. Ver en `affiliate.skirmshop.es/app` (Resumen / Analíticas) clics y comisiones
    de los últimos días y si hay pedidos en Shopify sin `_sk_aff_tc`.
