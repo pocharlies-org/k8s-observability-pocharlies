@@ -3432,6 +3432,46 @@ spec:
               {{ printf "%.2f" $value }}. Esperado en nodos de cómputo bajo
               carga normal: no abre Request. Si el nodo además está NotReady o
               con DiskPressure, eso lo dicen sus propias reglas (warning).
+        # INFRA-2480: aviso previo antes de un NotReady de sauvage por IO/carga.
+        # El 30-12-2026 sauvage pasó a NotReady a las 19:29Z (load 118) y a las
+        # 23:05Z (load 151,8; 43 pods Running no listos; md3, RAID1 de HDD, al
+        # 100 % de util con await de 200-400 ms), y el 31-12 a las 13:50Z. No
+        # había aviso: NodeSystemSaturation pide load/core>2 (96 sobre 48 cores)
+        # durante 15 min y NodeDiskIOSaturation excluye md3 a propósito.
+        # Umbrales medidos contra VictoriaMetrics (29-12 a 31-12): esta condición
+        # habría disparado a las 19:25Z (4 min antes de 19:29Z), 21:50Z y 22:06Z
+        # (75 y 59 min antes de 23:05Z) y 13:48Z (2 min antes de 13:50Z). 26
+        # episodios en 2,5 días, casi todos el 31-12 por la tarde con el nodo
+        # tocado; en Keep entran por node-degraded (un incidente NODE). El suelo
+        # de 32 GiB es real: a las 19:25Z MemAvailable quedó en 30,5 GiB.
+        - alert: NodeSauvageSaturationImminent
+          expr: |
+            (
+              (
+                (node_load1{job="node-exporter"} > 64)
+                and on(pod)
+                (node_memory_MemAvailable_bytes{job="node-exporter"} < 45 * 1024 * 1024 * 1024)
+              )
+              or
+              (node_memory_MemAvailable_bytes{job="node-exporter"} < 32 * 1024 * 1024 * 1024)
+            )
+            * on(pod) group_left(node)
+            kube_pod_info{namespace="monitoring", pod=~"vm-prometheus-node-exporter-.*", node="sauvage"}
+          for: 2m
+          labels:
+            severity: warning
+            area: node
+            mesa: sre
+          annotations:
+            summary: "sauvage al borde de NotReady: carga y memoria al límite"
+            description: >-
+              sauvage lleva 2 min con load1>64 (1,33x 48 cores) y menos de 45 GiB
+              disponibles, o con menos de 32 GiB disponibles. Precursor medido de los
+              NotReady por IO del 30-12 (19:29Z y 23:05Z) y 31-12 (13:50Z): md3 es un
+              RAID1 de HDD al 90-100 % de util con await de 200-400 ms y los 32 runners
+              fijos de CI no tienen io.max. Antes de esperar al NotReady, parar o cancelar
+              CI pesada (el tar de caché de setup-node hacía 9-10 GB/h a md3) y mirar
+              `ssh sauvage 'cat /proc/pressure/io; uptime'` y los pods sin listos.
         # INFRA-2070, indicador 1: en los nodos de servicio la CPU es un KPI y la
         # atiende la mesa sre (`mesa`). La de abajo sigue igual para el resto.
         - alert: NodeCPUHighUsage

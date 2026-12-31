@@ -146,3 +146,66 @@ tests:
             exp_annotations:
               summary: "CPU de un nodo de servicio por encima del 90 %"
               description: "KPI de CPU (INFRA-2070): el nodo atlantic lleva 30 min por encima del 90 % de CPU. Objetivo: por debajo del 90 % el 95 % del tiempo. Mira qué pods consumen (`kubectl top pods -A --sort-by=cpu`) y los procesos del host."
+  - interval: 1m
+    name: INFRA-2480 sauvage load 80 y 30 GiB libres -> NodeSauvageSaturationImminent a los 2 min
+    input_series:
+      - series: 'node_load1{job="node-exporter",instance="10.42.4.39:9100",pod="vm-prometheus-node-exporter-eeee1"}'
+        values: '80x20'
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter",instance="10.42.4.39:9100",pod="vm-prometheus-node-exporter-eeee1"}'
+        values: '32212254720x20'
+      - series: 'kube_pod_info{namespace="monitoring",pod="vm-prometheus-node-exporter-eeee1",node="sauvage"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: NodeSauvageSaturationImminent
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: NodeSauvageSaturationImminent
+        exp_alerts:
+          - exp_labels: {mesa: sre, severity: warning, area: node, job: node-exporter, instance: "10.42.4.39:9100", pod: vm-prometheus-node-exporter-eeee1, node: sauvage}
+            exp_annotations:
+              summary: "sauvage al borde de NotReady: carga y memoria al límite"
+              description: "sauvage lleva 2 min con load1>64 (1,33x 48 cores) y menos de 45 GiB disponibles, o con menos de 32 GiB disponibles. Precursor medido de los NotReady por IO del 30-12 (19:29Z y 23:05Z) y 31-12 (13:50Z): md3 es un RAID1 de HDD al 90-100 % de util con await de 200-400 ms y los 32 runners fijos de CI no tienen io.max. Antes de esperar al NotReady, parar o cancelar CI pesada (el tar de caché de setup-node hacía 9-10 GB/h a md3) y mirar `ssh sauvage 'cat /proc/pressure/io; uptime'` y los pods sin listos."
+  - interval: 1m
+    name: INFRA-2480 sauvage load 70 con 40 GiB libres -> salta por la rama load+memoria
+    input_series:
+      - series: 'node_load1{job="node-exporter",instance="10.42.4.39:9100",pod="vm-prometheus-node-exporter-eeee2"}'
+        values: '70x20'
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter",instance="10.42.4.39:9100",pod="vm-prometheus-node-exporter-eeee2"}'
+        values: '42949672960x20'
+      - series: 'kube_pod_info{namespace="monitoring",pod="vm-prometheus-node-exporter-eeee2",node="sauvage"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: NodeSauvageSaturationImminent
+        exp_alerts:
+          - exp_labels: {mesa: sre, severity: warning, area: node, job: node-exporter, instance: "10.42.4.39:9100", pod: vm-prometheus-node-exporter-eeee2, node: sauvage}
+            exp_annotations:
+              summary: "sauvage al borde de NotReady: carga y memoria al límite"
+              description: "sauvage lleva 2 min con load1>64 (1,33x 48 cores) y menos de 45 GiB disponibles, o con menos de 32 GiB disponibles. Precursor medido de los NotReady por IO del 30-12 (19:29Z y 23:05Z) y 31-12 (13:50Z): md3 es un RAID1 de HDD al 90-100 % de util con await de 200-400 ms y los 32 runners fijos de CI no tienen io.max. Antes de esperar al NotReady, parar o cancelar CI pesada (el tar de caché de setup-node hacía 9-10 GB/h a md3) y mirar `ssh sauvage 'cat /proc/pressure/io; uptime'` y los pods sin listos."
+  - interval: 1m
+    name: INFRA-2480 sauvage load 80 con 50 GiB libres -> no salta (fuera de umbral)
+    input_series:
+      - series: 'node_load1{job="node-exporter",instance="10.42.4.39:9100",pod="vm-prometheus-node-exporter-eeee3"}'
+        values: '80x20'
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter",instance="10.42.4.39:9100",pod="vm-prometheus-node-exporter-eeee3"}'
+        values: '53687091200x20'
+      - series: 'kube_pod_info{namespace="monitoring",pod="vm-prometheus-node-exporter-eeee3",node="sauvage"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: NodeSauvageSaturationImminent
+        exp_alerts: []
+  - interval: 1m
+    name: INFRA-2480 ubuntu con memoria baja -> no salta (solo sauvage)
+    input_series:
+      - series: 'node_load1{job="node-exporter",instance="10.42.0.147:9100",pod="vm-prometheus-node-exporter-eeee4"}'
+        values: '20x20'
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter",instance="10.42.0.147:9100",pod="vm-prometheus-node-exporter-eeee4"}'
+        values: '21474836480x20'
+      - series: 'kube_pod_info{namespace="monitoring",pod="vm-prometheus-node-exporter-eeee4",node="ubuntu"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: NodeSauvageSaturationImminent
+        exp_alerts: []
