@@ -66,6 +66,9 @@ resources:
   - manifests/dashboards.yaml
   - manifests/dcgm-scrape.yaml
   - manifests/rabbitmq-scrape.yaml
+  # INFRA-2476: db_nodes vs running_db_nodes de Mnesia por broker (management API
+  # /api/nodes) para RabbitmqMnesiaPartitionStuck sin latch por hueco de scrape.
+  - manifests/rabbitmq-mnesia-exporter.yaml
   - manifests/cert-manager-scrape.yaml
   # La compañía (Dani 20-09): auditar cada sube y baja — el supervisor del x86 expone /metrics
   # (unidades, tope, peticiones del residente, contadores de lanzamientos/paradas) y este scrape

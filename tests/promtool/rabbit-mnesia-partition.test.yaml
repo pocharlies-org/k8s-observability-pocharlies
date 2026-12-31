@@ -1,0 +1,126 @@
+# INFRA-2476: RabbitmqMnesiaPartitionStuck deja de latchear huecos de scrape y compara
+# db_nodes vs running_db_nodes en cada broker (rabbitmq_mnesia_* del exporter).
+# Casos: (1) hueco de up avg <0.7 con 3/3 Mnesia sano NO dispara; (2) sano 3/3 NO dispara;
+# (3) running_db_nodes distinto SI dispara tras el for de 5m; (4) exporter caido/sin
+# gauges NO dispara.
+rule_files:
+  - "rabbit-mnesia.rules.yaml"
+
+evaluation_interval: 1m
+
+tests:
+  # Criterio 3: hueco de scrape (up 0 en los tres brokers en los dos jobs, avg 3m
+  # < 0.7) SIN nodos Mnesia ausentes (db_nodes == running_db_nodes == 3 en los tres)
+  # -> NO enciende. Las series `up` y `probe_success` son inertes para el expr nuevo:
+  # quedan como documentacion del caso que el latch viejo si encendia.
+  - interval: 1m
+    name: "hueco de up avg por debajo de 0.7 sin nodos Mnesia ausentes no enciende"
+    input_series:
+      - series: 'up{job="shared-rabbitmq",namespace="databases",pod="shared-rabbitmq-0"}'
+        values: '1 0+0x14'
+      - series: 'up{job="shared-rabbitmq",namespace="databases",pod="shared-rabbitmq-1"}'
+        values: '1 0+0x14'
+      - series: 'up{job="shared-rabbitmq",namespace="databases",pod="shared-rabbitmq-2"}'
+        values: '1 0+0x14'
+      - series: 'up{job="shared-rabbitmq-headless",namespace="databases",pod="shared-rabbitmq-1"}'
+        values: '1 0+0x14'
+      - series: 'up{job="shared-rabbitmq-headless",namespace="databases",pod="shared-rabbitmq-2"}'
+        values: '1 0+0x14'
+      - series: 'up{job="shared-rabbitmq-headless",namespace="databases",pod="shared-rabbitmq-0"}'
+        values: '1 0+0x14'
+      - series: 'rabbitmq_mnesia_db_nodes{broker="shared-rabbitmq-0"}'
+        values: '3+0x15'
+      - series: 'rabbitmq_mnesia_running_db_nodes{broker="shared-rabbitmq-0"}'
+        values: '3+0x15'
+      - series: 'rabbitmq_mnesia_db_nodes{broker="shared-rabbitmq-1"}'
+        values: '3+0x15'
+      - series: 'rabbitmq_mnesia_running_db_nodes{broker="shared-rabbitmq-1"}'
+        values: '3+0x15'
+      - series: 'rabbitmq_mnesia_db_nodes{broker="shared-rabbitmq-2"}'
+        values: '3+0x15'
+      - series: 'rabbitmq_mnesia_running_db_nodes{broker="shared-rabbitmq-2"}'
+        values: '3+0x15'
+      - series: 'rabbitmq_mnesia_probe_success{broker="shared-rabbitmq-0"}'
+        values: '1+0x15'
+      - series: 'rabbitmq_mnesia_probe_success{broker="shared-rabbitmq-1"}'
+        values: '1+0x15'
+      - series: 'rabbitmq_mnesia_probe_success{broker="shared-rabbitmq-2"}'
+        values: '1+0x15'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: RabbitmqMnesiaPartitionStuck
+        exp_alerts: []
+
+  # Sano: 3/3 en los tres brokers -> silencio.
+  - interval: 1m
+    name: "cluster sano 3/3 no enciende"
+    input_series:
+      - series: 'rabbitmq_mnesia_db_nodes{broker="shared-rabbitmq-0"}'
+        values: '3+0x10'
+      - series: 'rabbitmq_mnesia_running_db_nodes{broker="shared-rabbitmq-0"}'
+        values: '3+0x10'
+      - series: 'rabbitmq_mnesia_db_nodes{broker="shared-rabbitmq-1"}'
+        values: '3+0x10'
+      - series: 'rabbitmq_mnesia_running_db_nodes{broker="shared-rabbitmq-1"}'
+        values: '3+0x10'
+      - series: 'rabbitmq_mnesia_db_nodes{broker="shared-rabbitmq-2"}'
+        values: '3+0x10'
+      - series: 'rabbitmq_mnesia_running_db_nodes{broker="shared-rabbitmq-2"}'
+        values: '3+0x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RabbitmqMnesiaPartitionStuck
+        exp_alerts: []
+
+  # Criterio 3: running_db_nodes distinto (2 vs 3) en shared-rabbitmq-0 -> enciende
+  # tras el for de 5m, una vez por broker, con el hueco en $value.
+  - interval: 1m
+    name: "running_db_nodes distinto en un broker enciende tras 5m"
+    input_series:
+      - series: 'rabbitmq_mnesia_db_nodes{broker="shared-rabbitmq-0"}'
+        values: '3+0x12'
+      - series: 'rabbitmq_mnesia_running_db_nodes{broker="shared-rabbitmq-0"}'
+        values: '1+0x12'
+      - series: 'rabbitmq_mnesia_db_nodes{broker="shared-rabbitmq-1"}'
+        values: '3+0x12'
+      - series: 'rabbitmq_mnesia_running_db_nodes{broker="shared-rabbitmq-1"}'
+        values: '3+0x12'
+      - series: 'rabbitmq_mnesia_db_nodes{broker="shared-rabbitmq-2"}'
+        values: '3+0x12'
+      - series: 'rabbitmq_mnesia_running_db_nodes{broker="shared-rabbitmq-2"}'
+        values: '3+0x12'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: RabbitmqMnesiaPartitionStuck
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: RabbitmqMnesiaPartitionStuck
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              area: messaging
+              component: shared-rabbitmq
+              broker: shared-rabbitmq-0
+            exp_annotations:
+              summary: "RabbitMQ shared-rabbitmq-0 reports 2 Mnesia node(s) missing from running_db_nodes — partition likely stuck"
+              description: "shared-rabbitmq-0 sees running_db_nodes < db_nodes (2 node(s) missing) in shared-rabbitmq (ns databases) for >5m: Mnesia is partitioned or stuck in running_partitioned_network. Verify NOW: rabbitmqctl cluster_status on ALL 3 pods (Network Partitions section) and pod logs for inconsistent_database. If partitioned: inventory queues/messages on both sides first (list_queues per vhost from both sides), then restart the MINORITY side pod: kubectl -n databases delete pod <minority>. Never force_boot/reset. After the heal re-check cluster_status from all 3 pods. Runbook: memory gotcha_rmq_pause_minority_flash_partition."
+
+  # Exporter sin datos para un broker (management API caida / credencial rotada):
+  # probe_success=0 y SIN gauges -> no hay resta, NO enciende (un hueco no es particion).
+  - interval: 1m
+    name: "broker sin gauges del exporter no enciende"
+    input_series:
+      - series: 'rabbitmq_mnesia_probe_success{broker="shared-rabbitmq-0"}'
+        values: '0+0x12'
+      - series: 'rabbitmq_mnesia_db_nodes{broker="shared-rabbitmq-1"}'
+        values: '3+0x12'
+      - series: 'rabbitmq_mnesia_running_db_nodes{broker="shared-rabbitmq-1"}'
+        values: '3+0x12'
+      - series: 'rabbitmq_mnesia_db_nodes{broker="shared-rabbitmq-2"}'
+        values: '3+0x12'
+      - series: 'rabbitmq_mnesia_running_db_nodes{broker="shared-rabbitmq-2"}'
+        values: '3+0x12'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RabbitmqMnesiaPartitionStuck
+        exp_alerts: []

@@ -1,0 +1,262 @@
+# rabbitmq-mnesia-exporter (INFRA-2476) — db_nodes vs running_db_nodes de Mnesia por broker.
+# La alerta RabbitmqMnesiaPartitionStuck deja de latchear huecos de scrape (el falso
+# positivo del 30-12 23:05Z: up<0.7 en los 3 pods sin particion) y compara directamente
+# db_nodes con running_db_nodes en cada broker. El plugin prometheus de RabbitMQ 3.13.7
+# no exporta esos dos datos; la management API /api/nodes si (nodes = mnesia db_nodes,
+# running=true = running_db_nodes). Exporter stdlib (patron atlassian-mcp-probe).
+# Corre en `databases` para leer el Secret rabbitmq-secrets por secretKeyRef (solo las
+# dos claves RABBITMQ_DEFAULT_USER/PASSWORD, sin permisos RBAC nuevos ni copiar el
+# secreto a monitoring). El scrape vive en el mismo fichero (pseudo-patron scrape).
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq-mnesia-exporter-script
+  namespace: databases
+  labels:
+    app.kubernetes.io/name: rabbitmq-mnesia-exporter
+    app.kubernetes.io/part-of: observability
+data:
+  exporter.py: |
+    #!/usr/bin/env python3
+    """rabbitmq-mnesia-exporter (INFRA-2476): db_nodes vs running_db_nodes de Mnesia por broker.
+
+    La alerta RabbitmqMnesiaPartitionStuck ya no latchea huecos de scrape: detecta la
+    particion Mnesia directamente comparando, en cada broker, los nodos que conoce Mnesia
+    (db_nodes) con los que estan corriendo (running_db_nodes). El plugin prometheus de
+    RabbitMQ 3.13.7 no exporta ninguno de los dos; la management API /api/nodes si:
+      - devuelve una entrada por nodo de cluster_status -> mnesia:system_info(db_nodes)
+      - cada entrada trae running=true si el nodo esta en running_nodes
+        -> mnesia:system_info(running_db_nodes)
+    (rabbit_mgmt_wm_nodes.erl:all_nodes_raw/0 + rabbit_mnesia.erl:status/0).
+    disable_stats=true evita la agregacion de estadisticas (solo name/type/running).
+
+    Metricas por broker (label broker=<pod>):
+      rabbitmq_mnesia_db_nodes{broker="..."}          numero de db_nodes
+      rabbitmq_mnesia_running_db_nodes{broker="..."}  numero de running_db_nodes
+      rabbitmq_mnesia_probe_success{broker="..."}     1 si la API respondio, 0 si no
+    Si un broker no responde NO se emiten sus dos gauges: la resta de la alerta se queda
+    sin serie para ese broker y un hueco de scrape o un reinicio no encienden la alerta.
+    """
+    import base64
+    import json
+    import os
+    import threading
+    import time
+    import urllib.request
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    BROKERS = [b.strip() for b in os.environ.get(
+        "RABBITMQ_BROKERS", "shared-rabbitmq-0,shared-rabbitmq-1,shared-rabbitmq-2").split(",") if b.strip()]
+    HOST_SUFFIX = os.environ.get(
+        "RABBITMQ_MGMT_HOST_SUFFIX", ".shared-rabbitmq-headless.databases.svc.cluster.local")
+    MGMT_PORT = os.environ.get("RABBITMQ_MGMT_PORT", "15672")
+    USER = os.environ.get("RABBITMQ_USER", "")
+    PASSWORD = os.environ.get("RABBITMQ_PASSWORD", "")
+    INTERVAL = float(os.environ.get("POLL_INTERVAL_S", "15"))
+    TIMEOUT = float(os.environ.get("POLL_TIMEOUT_S", "8"))
+    PORT = int(os.environ.get("EXPORTER_PORT", "9142"))
+
+    AUTH = "Basic " + base64.b64encode(("%s:%s" % (USER, PASSWORD)).encode()).decode()
+    _lock = threading.Lock()
+    _state = {b: {"ok": False, "db": None, "running": None} for b in BROKERS}
+
+
+    def _fetch(broker):
+        url = "http://%s%s:%s/api/nodes?disable_stats=true" % (broker, HOST_SUFFIX, MGMT_PORT)
+        req = urllib.request.Request(url, headers={
+            "Authorization": AUTH,
+            "Accept": "application/json",
+            "User-Agent": "rabbitmq-mnesia-exporter/1.0",
+        })
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+            nodes = json.loads(resp.read().decode("utf-8", "replace"))
+        if not isinstance(nodes, list):
+            raise ValueError("respuesta /api/nodes no es una lista")
+        db = len(nodes)
+        running = sum(1 for n in nodes if isinstance(n, dict) and n.get("running") is True)
+        return db, running
+
+
+    def poll_once():
+        snap = {}
+        for broker in BROKERS:
+            try:
+                db, running = _fetch(broker)
+                snap[broker] = {"ok": True, "db": db, "running": running}
+            except Exception as exc:
+                snap[broker] = {"ok": False, "db": None, "running": None}
+                print("poll %s failed: %s" % (broker, exc), flush=True)
+        with _lock:
+            _state.update(snap)
+
+
+    def _loop():
+        while True:
+            poll_once()
+            time.sleep(INTERVAL)
+
+
+    def render():
+        with _lock:
+            state = {k: dict(v) for k, v in _state.items()}
+        lines = [
+            "# HELP rabbitmq_mnesia_db_nodes Mnesia db_nodes count reported by the broker management API (/api/nodes)",
+            "# TYPE rabbitmq_mnesia_db_nodes gauge",
+        ]
+        for b in BROKERS:
+            if state[b]["ok"]:
+                lines.append('rabbitmq_mnesia_db_nodes{broker="%s"} %d' % (b, state[b]["db"]))
+        lines += [
+            "# HELP rabbitmq_mnesia_running_db_nodes Mnesia running_db_nodes count reported by the broker management API (/api/nodes running=true)",
+            "# TYPE rabbitmq_mnesia_running_db_nodes gauge",
+        ]
+        for b in BROKERS:
+            if state[b]["ok"]:
+                lines.append('rabbitmq_mnesia_running_db_nodes{broker="%s"} %d' % (b, state[b]["running"]))
+        lines += [
+            "# HELP rabbitmq_mnesia_probe_success Management API query succeeded (1) or failed (0)",
+            "# TYPE rabbitmq_mnesia_probe_success gauge",
+        ]
+        for b in BROKERS:
+            lines.append('rabbitmq_mnesia_probe_success{broker="%s"} %d' % (b, 1 if state[b]["ok"] else 0))
+        return "\n".join(lines) + "\n"
+
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/metrics":
+                body = render().encode()
+                ctype = "text/plain; version=0.0.4; charset=utf-8"
+                code = 200
+            elif self.path in ("/healthz", "/readyz"):
+                body = b"ok\n"
+                ctype = "text/plain; charset=utf-8"
+                code = 200
+            else:
+                body = b"not found\n"
+                ctype = "text/plain; charset=utf-8"
+                code = 404
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, fmt, *args):
+            pass
+
+
+    def main():
+        poll_once()
+        threading.Thread(target=_loop, daemon=True).start()
+        ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+
+
+    if __name__ == "__main__":
+        main()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq-mnesia-exporter
+  namespace: databases
+  labels:
+    app.kubernetes.io/name: rabbitmq-mnesia-exporter
+    app.kubernetes.io/part-of: observability
+    app.kubernetes.io/component: shared-rabbitmq
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rabbitmq-mnesia-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rabbitmq-mnesia-exporter
+        app.kubernetes.io/part-of: observability
+        app.kubernetes.io/component: shared-rabbitmq
+      annotations:
+        # sha256 del data.exporter.py del ConfigMap: el ConfigMap se monta plano, sin
+        # esta anotacion editar el script NO reiniciaria el pod. Tests la comparan con
+        # el hash real (tests/test_infra2476_rabbit_mnesia_exporter.py).
+        checksum/script: "sha256:b698ebd8d13d5f90bb7c9e46250136ef95a205b31e5f266aa3071ab6e015b5c0"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+      containers:
+        - name: exporter
+          # Mismo digest pineado que el exporter ci-queue (k8s-gitops): stdlib, sin
+          # pip install ni binarios nuevos.
+          image: docker.io/library/python:3.12-slim@sha256:05cda9777409a9c3ffddd94a4c476b79f0769a0b4857f0c7ed9226b6800b0d6f
+          command: ["python3", "-B", "/app/exporter.py"]
+          env:
+            - { name: RABBITMQ_BROKERS, value: "shared-rabbitmq-0,shared-rabbitmq-1,shared-rabbitmq-2" }
+            - name: RABBITMQ_USER
+              valueFrom:
+                secretKeyRef: { name: rabbitmq-secrets, key: RABBITMQ_DEFAULT_USER }
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: rabbitmq-secrets, key: RABBITMQ_DEFAULT_PASS }
+          ports:
+            - { name: metrics, containerPort: 9142 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet: { path: /readyz, port: metrics }
+            initialDelaySeconds: 3
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: metrics }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { cpu: 100m, memory: 64Mi }
+          volumeMounts:
+            - { name: script, mountPath: /app, readOnly: true }
+      volumes:
+        - name: script
+          configMap:
+            name: rabbitmq-mnesia-exporter-script
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq-mnesia-exporter
+  namespace: databases
+  labels:
+    app.kubernetes.io/name: rabbitmq-mnesia-exporter
+    app.kubernetes.io/part-of: observability
+spec:
+  selector:
+    app.kubernetes.io/name: rabbitmq-mnesia-exporter
+  ports:
+    - { name: metrics, port: 9142, targetPort: metrics }
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: rabbitmq-mnesia-exporter
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: observability
+spec:
+  namespaceSelector:
+    matchNames: ["databases"]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rabbitmq-mnesia-exporter
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
