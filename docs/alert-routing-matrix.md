@@ -459,7 +459,6 @@ despiertan a nadie pese a llamarse `page`.
 | `AuroraRcaCoverageLow` | `warning` | keep |  |
 | `BackupRecoveryKitStale` | `critical` | keep |  |
 | `BackupWeeklySnapshotStale` | `critical` | keep |  |
-| `BgePoolLatencyAboveGate` | `critical` | keep |  |
 | `BrainWindowsLlmStalled` | `warning` | keep |  |
 | `BrainWindowsMassDeleteRefused` | `warning` | keep |  |
 | `BuildkitAmd64CacheHigh` | `critical` | keep |  |
