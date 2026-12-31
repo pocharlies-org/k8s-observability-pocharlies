@@ -111,3 +111,40 @@ tests:
       - eval_time: 65m
         alertname: AffiliateNoConversions
         exp_alerts: []
+
+  - interval: 1m
+    name: clics sin conversiones en la tienda de pruebas ymimst-yh no dispara AffiliateNoConversions
+    input_series:
+      - series: 'affiliate_clicks_last_72h{job="affiliate-app",shop="ymimst-yh.myshopify.com"}'
+        values: '2x70'
+      - series: 'affiliate_commissions_last_72h{job="affiliate-app",shop="ymimst-yh.myshopify.com"}'
+        values: '0x70'
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: AffiliateNoConversions
+        exp_alerts: []
+
+  - interval: 1m
+    name: ymimst-yh excluida pero una tienda real con clics y 0 comisiones sigue disparando
+    input_series:
+      - series: 'affiliate_clicks_last_72h{job="affiliate-app",shop="ymimst-yh.myshopify.com"}'
+        values: '2x70'
+      - series: 'affiliate_commissions_last_72h{job="affiliate-app",shop="ymimst-yh.myshopify.com"}'
+        values: '0x70'
+      - series: 'affiliate_clicks_last_72h{job="affiliate-app",shop="skirmshop-spain.myshopify.com"}'
+        values: '2x70'
+      - series: 'affiliate_commissions_last_72h{job="affiliate-app",shop="skirmshop-spain.myshopify.com"}'
+        values: '0x70'
+    alert_rule_test:
+      - eval_time: 61m
+        alertname: AffiliateNoConversions
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              area: revenue
+              component: affiliate
+              shop: skirmshop-spain.myshopify.com
+            exp_annotations:
+              summary: "Clics de afiliado sin ninguna conversión en 72 h (skirmshop-spain.myshopify.com)"
+              description: "En skirmshop-spain.myshopify.com hay clics de afiliado registrados en las últimas 72 h y cero comisiones creadas en esa ventana, sostenido 1 h. Puede ser tráfico normal sin compra, o que las ventas con afiliado lleguen sin código ni evento de atribución (el fallo del 21-11). Comparar clics contra pedidos y comisiones en el panel antes de escalar. Pasos en el runbook."
+              runbook_url: "https://github.com/pocharlies-org/k8s-observability-pocharlies/blob/main/docs/runbooks/affiliate-revenue.md"
