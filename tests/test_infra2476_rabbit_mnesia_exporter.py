@@ -83,11 +83,9 @@ class RabbitMnesiaExporterTest(unittest.TestCase):
         expected = "sha256:" + hashlib.sha256(script.encode()).hexdigest()
         self.assertEqual(dep["spec"]["template"]["metadata"]["annotations"]["checksum/script"], expected)
 
-    def test_renders_db_and_running_per_broker(self):
-        FakeMgmt.nodes = [node("rabbit@shared-rabbitmq-0", True),
-                          node("rabbit@shared-rabbitmq-1", True),
-                          node("rabbit@shared-rabbitmq-2", False)]
-        FakeMgmt.fail = False
+    def poll_against_fake(self, nodes, fail=False):
+        FakeMgmt.nodes = nodes
+        FakeMgmt.fail = fail
         srv = ThreadingHTTPServer(("127.0.0.1", 0), FakeMgmt)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
@@ -99,10 +97,17 @@ class RabbitMnesiaExporterTest(unittest.TestCase):
                 "RABBITMQ_PASSWORD": "p",
             })
             mod.poll_once()
-            out = mod.render()
+            return mod.render()
         finally:
             srv.shutdown()
             srv.server_close()
+
+    def test_renders_db_and_running_per_broker(self):
+        out = self.poll_against_fake([
+            node("rabbit@shared-rabbitmq-0", True),
+            node("rabbit@shared-rabbitmq-1", True),
+            node("rabbit@shared-rabbitmq-2", False),
+        ])
         expected_auth = "Basic " + base64.b64encode(b"u:p").decode()
         self.assertEqual(FakeMgmt.auth_seen, expected_auth)
         self.assertIn("disable_stats=true", FakeMgmt.query_seen)
@@ -111,22 +116,7 @@ class RabbitMnesiaExporterTest(unittest.TestCase):
         self.assertIn('rabbitmq_mnesia_probe_success{broker="127.0.0.1"} 1', out)
 
     def test_broker_error_emits_no_gauges(self):
-        FakeMgmt.fail = True
-        srv = ThreadingHTTPServer(("127.0.0.1", 0), FakeMgmt)
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
-        try:
-            mod = load_exporter({
-                "RABBITMQ_BROKERS": "127.0.0.1",
-                "RABBITMQ_MGMT_HOST_SUFFIX": "",
-                "RABBITMQ_MGMT_PORT": str(srv.server_address[1]),
-                "RABBITMQ_USER": "u",
-                "RABBITMQ_PASSWORD": "p",
-            })
-            mod.poll_once()
-            out = mod.render()
-        finally:
-            srv.shutdown()
-            srv.server_close()
+        out = self.poll_against_fake([], fail=True)
         self.assertNotIn("rabbitmq_mnesia_db_nodes{", out)
         self.assertNotIn("rabbitmq_mnesia_running_db_nodes{", out)
         self.assertIn('rabbitmq_mnesia_probe_success{broker="127.0.0.1"} 0', out)
