@@ -22,17 +22,10 @@ tests:
               severity: critical
               area: kubernetes
               workload_class: llm-pool
-              pool: bge-embedding
+              pool: hs-embed
             exp_annotations:
               summary: "LLM pool Service has no ready endpoint"
-              description: >-
-                The bge-embedding pool Service has no ready endpoint, so everything that
-                embeds or reranks (brain, litellm, openclaw) is failing. Note this fires on zero ENDPOINTS, not zero replicas:
-                healthy pods sitting next to a Service whose label selector (bge-pool)
-                matches none of them looks exactly like this, and the brain will answer
-                200 with zero sources rather than erroring. Check `kubectl get
-                endpointslices -A | grep -E 'bge|hindsight-rerank'` first, then the pods' bge-pool label,
-                then the KEDA ScaledObjects and whether the gpu_arbiter preempted a half.
+              description: "The hs-embed pool Service has no ready endpoint, so everything that embeds or reranks (Hindsight, litellm, sugiere) is failing. Note this fires on zero ENDPOINTS, not zero replicas: healthy pods sitting next to a Service whose selector matches none of them looks exactly like this. Check `kubectl -n hindsight get endpointslices,pods -o wide` first, then the free VRAM of the RTX on `ubuntu`."
           - exp_labels:
               namespace: llm
               severity: critical
@@ -41,14 +34,7 @@ tests:
               pool: hs-rerank
             exp_annotations:
               summary: "LLM pool Service has no ready endpoint"
-              description: >-
-                The hs-rerank pool Service has no ready endpoint, so everything that
-                embeds or reranks (brain, litellm, openclaw) is failing. Note this fires on zero ENDPOINTS, not zero replicas:
-                healthy pods sitting next to a Service whose label selector (bge-pool)
-                matches none of them looks exactly like this, and the brain will answer
-                200 with zero sources rather than erroring. Check `kubectl get
-                endpointslices -A | grep -E 'bge|hindsight-rerank'` first, then the pods' bge-pool label,
-                then the KEDA ScaledObjects and whether the gpu_arbiter preempted a half.
+              description: "The hs-rerank pool Service has no ready endpoint, so everything that embeds or reranks (Hindsight, litellm, sugiere) is failing. Note this fires on zero ENDPOINTS, not zero replicas: healthy pods sitting next to a Service whose selector matches none of them looks exactly like this. Check `kubectl -n hindsight get endpointslices,pods -o wide` first, then the free VRAM of the RTX on `ubuntu`."
 
   - interval: 1m
     name: KSM caído (up=0) y slice ausente guarda silencio (SC-6653)
@@ -65,7 +51,7 @@ tests:
     input_series:
       - series: 'up{job="kube-state-metrics"}'
         values: '1x12'
-      - series: 'kube_endpointslice_endpoints{namespace="llm",endpointslice="bge-m3-embedding-abcde",ready="true"}'
+      - series: 'kube_endpointslice_endpoints{namespace="hindsight",endpointslice="hindsight-embed-abcde",ready="true"}'
         values: '0x12'
       - series: 'kube_endpointslice_endpoints{namespace="hindsight",endpointslice="hindsight-rerank-fghij",ready="true"}'
         values: '0x12'
@@ -78,17 +64,10 @@ tests:
               severity: critical
               area: kubernetes
               workload_class: llm-pool
-              pool: bge-embedding
+              pool: hs-embed
             exp_annotations:
               summary: "LLM pool Service has no ready endpoint"
-              description: >-
-                The bge-embedding pool Service has no ready endpoint, so everything that
-                embeds or reranks (brain, litellm, openclaw) is failing. Note this fires on zero ENDPOINTS, not zero replicas:
-                healthy pods sitting next to a Service whose label selector (bge-pool)
-                matches none of them looks exactly like this, and the brain will answer
-                200 with zero sources rather than erroring. Check `kubectl get
-                endpointslices -A | grep -E 'bge|hindsight-rerank'` first, then the pods' bge-pool label,
-                then the KEDA ScaledObjects and whether the gpu_arbiter preempted a half.
+              description: "The hs-embed pool Service has no ready endpoint, so everything that embeds or reranks (Hindsight, litellm, sugiere) is failing. Note this fires on zero ENDPOINTS, not zero replicas: healthy pods sitting next to a Service whose selector matches none of them looks exactly like this. Check `kubectl -n hindsight get endpointslices,pods -o wide` first, then the free VRAM of the RTX on `ubuntu`."
           - exp_labels:
               namespace: llm
               severity: critical
@@ -97,21 +76,14 @@ tests:
               pool: hs-rerank
             exp_annotations:
               summary: "LLM pool Service has no ready endpoint"
-              description: >-
-                The hs-rerank pool Service has no ready endpoint, so everything that
-                embeds or reranks (brain, litellm, openclaw) is failing. Note this fires on zero ENDPOINTS, not zero replicas:
-                healthy pods sitting next to a Service whose label selector (bge-pool)
-                matches none of them looks exactly like this, and the brain will answer
-                200 with zero sources rather than erroring. Check `kubectl get
-                endpointslices -A | grep -E 'bge|hindsight-rerank'` first, then the pods' bge-pool label,
-                then the KEDA ScaledObjects and whether the gpu_arbiter preempted a half.
+              description: "The hs-rerank pool Service has no ready endpoint, so everything that embeds or reranks (Hindsight, litellm, sugiere) is failing. Note this fires on zero ENDPOINTS, not zero replicas: healthy pods sitting next to a Service whose selector matches none of them looks exactly like this. Check `kubectl -n hindsight get endpointslices,pods -o wide` first, then the free VRAM of the RTX on `ubuntu`."
 
   - interval: 1m
     name: pool sano (endpoint ready presente) no dispara
     input_series:
       - series: 'up{job="kube-state-metrics"}'
         values: '1x12'
-      - series: 'kube_endpointslice_endpoints{namespace="llm",endpointslice="bge-m3-embedding-abcde",ready="true"}'
+      - series: 'kube_endpointslice_endpoints{namespace="hindsight",endpointslice="hindsight-embed-abcde",ready="true"}'
         values: '1x12'
       - series: 'kube_endpointslice_endpoints{namespace="hindsight",endpointslice="hindsight-rerank-fghij",ready="true"}'
         values: '1x12'
