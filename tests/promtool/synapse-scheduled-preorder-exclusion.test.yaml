@@ -1,0 +1,46 @@
+# INFRA-2522 / SC-9155: SynapseScheduledWorkflowStalled excluye los workflows con
+# cadencia >3h skirmshop.catalog.preorder-supply-tick (12h) y
+# skirmshop.catalog.preorder-supply-weekly (semanal). `rules` la genera
+# tests/test_infra2522_preorder_supply_exclusion_promtool.py desde la VMRule
+# pocharlies-synapse-core.
+rule_files:
+  - synapse-scheduled-preorder.rules.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    name: preorder-supply-tick (12h) sin éxito reciente no dispara SynapseScheduledWorkflowStalled
+    input_series:
+      - series: 'synapse_engine_scheduled_workflow_last_success_timestamp_seconds{namespace="synapse", tenant="skirmshop", workflow="skirmshop.catalog.preorder-supply-tick"}'
+        values: '1x300'
+      - series: 'kube_pod_container_state_started{namespace="synapse", pod="synapse-engine-0", container="engine"}'
+        values: '1x300'
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: SynapseScheduledWorkflowStalled
+        exp_alerts: []
+  - interval: 1m
+    name: preorder-supply-weekly (semanal) sin éxito reciente no dispara SynapseScheduledWorkflowStalled
+    input_series:
+      - series: 'synapse_engine_scheduled_workflow_last_success_timestamp_seconds{namespace="synapse", tenant="skirmshop", workflow="skirmshop.catalog.preorder-supply-weekly"}'
+        values: '1x300'
+      - series: 'kube_pod_container_state_started{namespace="synapse", pod="synapse-engine-0", container="engine"}'
+        values: '1x300'
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: SynapseScheduledWorkflowStalled
+        exp_alerts: []
+  - interval: 1m
+    name: un workflow de cadencia sub-3h sin éxito reciente sigue disparando (control)
+    input_series:
+      - series: 'synapse_engine_scheduled_workflow_last_success_timestamp_seconds{namespace="synapse", tenant="skirmshop", workflow="skirmshop.catalog.preorder-supply-other"}'
+        values: '1x300'
+      - series: 'kube_pod_container_state_started{namespace="synapse", pod="synapse-engine-0", container="engine"}'
+        values: '1x300'
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: SynapseScheduledWorkflowStalled
+        exp_alerts:
+          - exp_labels: {severity: warning, area: reliability, component: synapse, tenant: skirmshop, workflow: skirmshop.catalog.preorder-supply-other}
+            exp_annotations:
+              summary: "Synapse scheduled workflow skirmshop/skirmshop.catalog.preorder-supply-other stalled"
+              description: "Scheduled workflow skirmshop.catalog.preorder-supply-other (tenant skirmshop) has not recorded a success in over 3h, and the engine has been up longer than that (so this is a real stall, not a restart artifact). Check the engine scheduler and the workflow's handler logs. NOTE: assumes sub-3h cadence; a workflow scheduled less often than that must be excluded from this rule."
