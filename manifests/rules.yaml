@@ -447,6 +447,10 @@ spec:
         # accounting.processor_fees is MONTHLY (cron 30 10 2 * *) and fired here every
         # month after 3h (03-10-2026, DEBT-7738): excluded, covered by
         # SynapseScheduledWorkflowRunStalledMonthly.
+        # skirmshop.catalog.preorder-supply-tick runs every 12h and false-
+        # positived here (SC-9155/SYNP-25164, 01-01-2027: 2 runs/24h, 0
+        # failures); skirmshop.catalog.preorder-supply-weekly is weekly and
+        # enabled (no gauge yet), so both are excluded below.
         # CAVEAT: any future scheduled workflow with a cadence > ~2h must be
         # excluded with a workflow!~"..." matcher (or its own longer-threshold
         # rule).
@@ -455,7 +459,7 @@ spec:
             (
               time()
               - max by (tenant, workflow) (
-                  synapse_engine_scheduled_workflow_last_success_timestamp_seconds{namespace="synapse",workflow!~"skirmshop\\.gestoria\\.(banking\\..*|accounting\\.(retention|processor_fees))|skirmshop\\.shopify\\.merchant-policy-weekly"} > 0
+                  synapse_engine_scheduled_workflow_last_success_timestamp_seconds{namespace="synapse",workflow!~"skirmshop\\.gestoria\\.(banking\\..*|accounting\\.(retention|processor_fees))|skirmshop\\.shopify\\.merchant-policy-weekly|skirmshop\\.catalog\\.preorder-supply-(tick|weekly)"} > 0
                 )
             ) > 10800
             and on ()
