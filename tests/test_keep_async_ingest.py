@@ -33,12 +33,13 @@ VALUES = ROOT / "keep" / "values.yaml"
 WORKER = ROOT / "keep" / "worker.yaml"
 REDIS = ROOT / "keep" / "redis.yaml"
 SCHEDULER = ROOT / "keep" / "scheduler.yaml"
-APP = ROOT / "apps" / "keep.yaml"
 
-# appVersion del chart keep por targetRevision (apps/keep.yaml). El chart vive
-# fuera del repo (keephq.github.io/helm-charts): este mapa es el pin de la
-# pareja chart<->imagen. Al subir `targetRevision`, actualizar aquí y los tags
-# de keep/scheduler.yaml y keep/worker.yaml (falla si no lo haces).
+# appVersion del chart keep por targetRevision. El chart vive fuera del repo
+# (keephq.github.io/helm-charts): este mapa es el pin de la pareja
+# chart<->imagen. INFRA-1922: la Application `keep` se declara en k8s-gitops
+# (k8s-gitops tests/test_infra_1922_appprojects.py fija su targetRevision contra
+# esta clave); al subir la versión, actualizar los dos sitios y los tags de
+# keep/scheduler.yaml y keep/worker.yaml (falla si no lo haces).
 CHART_APPVERSION = {"0.1.96": "0.52.1"}
 
 
@@ -133,11 +134,10 @@ class WorkerIsTheOnlyConsumer(unittest.TestCase):
         self.assertEqual(sched.get("WORKFLOWS_INTERVAL_ENABLED"), "true")
 
     def test_image_tag_paired_with_chart_appversion(self):
-        app = yaml.safe_load(APP.read_text())
-        chart_source = next(
-            s for s in app["spec"]["sources"] if s.get("chart") == "keep"
-        )
-        chart_version = str(chart_source["targetRevision"])
+        # INFRA-1922: la Application keep vive en k8s-gitops; aquí se prueba la pareja
+        # chart<->imagen con la versión fijada en CHART_APPVERSION.
+        self.assertEqual(len(CHART_APPVERSION), 1, "un solo chart keep fijado")
+        chart_version = next(iter(CHART_APPVERSION))
         self.assertIn(
             chart_version, CHART_APPVERSION,
             f"chart keep {chart_version} sin appVersion fijado: actualizar "

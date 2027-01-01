@@ -2,15 +2,6 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - manifests/aurora-namespace.yaml
-  - apps/victoria-metrics.yaml
-  - apps/loki.yaml
-  - apps/blackbox-exporter.yaml
-  - apps/blackbox-exporter-casa.yaml
-  - apps/blackbox-exporter-sauvage.yaml
-  - apps/alloy.yaml
-  - apps/keep.yaml
-  - apps/aurora.yaml
-  - apps/aurora-kubectl-agent.yaml
   - manifests/ingressroutes.yaml
   - manifests/keep-secrets.yaml
   # INFRA-1175: credenciales del object store de OVH para Loki (el chart no tiene
