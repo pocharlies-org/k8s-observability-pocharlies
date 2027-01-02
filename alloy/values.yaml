@@ -109,12 +109,15 @@ alloy:
       }
   mounts:
     varlog: true
+  # INFRA-2528 (02-01-2027): 85 OOM del cgroup en ks5 entre el 23-12 y el 31-12 con
+  # 256Mi; uso normal 140-250 MiB y muertes a los segundos de arrancar (puesta al día
+  # de logs). El nodo tenía memoria libre: el límite se quedaba corto.
   resources:
     requests:
       cpu: 50m
-      memory: 64Mi
+      memory: 192Mi
     limits:
-      memory: 256Mi
+      memory: 512Mi
 
 controller:
   type: daemonset
