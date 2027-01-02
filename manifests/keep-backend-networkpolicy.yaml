@@ -1,0 +1,60 @@
+# INFRA-2526: 8080 (cabeceras de identidad borradas) abierto a los consumidores con API
+# key; 8081 (las conserva) solo Traefik, frontend, dashboard DGX e IPs de nodo (traefik-edge es
+# hostNetwork: flannel.1 .0 desde otro nodo, cni0 .1 en el mismo). Nodo con N > 12: añadirlo.
+# NO corta `kubectl port-forward` (localhost del pod, llega a keep en 8079): eso es RBAC.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keep-backend
+  namespace: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: keep
+      keep-component: backend
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - {protocol: TCP, port: 8080}
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: traefik-lan}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: traefik}
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: keep, keep-component: frontend}
+        # Mínimo: el dashboard DGX entra con cabeceras de identidad (rol admin) y sin API key.
+        # Seguimiento INFRA-2526: API key propia con rol noc y quitar esta entrada.
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: control-nexus}
+          podSelector:
+            matchExpressions:
+              - {key: app, operator: In, values: [dgx-dashboard-backend, dgx-dashboard-productor]}
+        - ipBlock: {cidr: 10.42.0.0/32}
+        - ipBlock: {cidr: 10.42.0.1/32}
+        - ipBlock: {cidr: 10.42.1.0/32}
+        - ipBlock: {cidr: 10.42.1.1/32}
+        - ipBlock: {cidr: 10.42.2.0/32}
+        - ipBlock: {cidr: 10.42.2.1/32}
+        - ipBlock: {cidr: 10.42.3.0/32}
+        - ipBlock: {cidr: 10.42.3.1/32}
+        - ipBlock: {cidr: 10.42.4.0/32}
+        - ipBlock: {cidr: 10.42.4.1/32}
+        - ipBlock: {cidr: 10.42.5.0/32}
+        - ipBlock: {cidr: 10.42.5.1/32}
+        - ipBlock: {cidr: 10.42.6.0/32}
+        - ipBlock: {cidr: 10.42.6.1/32}
+        - ipBlock: {cidr: 10.42.7.0/32}
+        - ipBlock: {cidr: 10.42.7.1/32}
+        - ipBlock: {cidr: 10.42.8.0/32}
+        - ipBlock: {cidr: 10.42.8.1/32}
+        - ipBlock: {cidr: 10.42.9.0/32}
+        - ipBlock: {cidr: 10.42.9.1/32}
+        - ipBlock: {cidr: 10.42.10.0/32}
+        - ipBlock: {cidr: 10.42.10.1/32}
+        - ipBlock: {cidr: 10.42.11.0/32}
+        - ipBlock: {cidr: 10.42.11.1/32}
+        - ipBlock: {cidr: 10.42.12.0/32}
+        - ipBlock: {cidr: 10.42.12.1/32}
+      ports:
+        - {protocol: TCP, port: 8081}

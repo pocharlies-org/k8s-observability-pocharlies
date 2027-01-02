@@ -1031,7 +1031,7 @@ backend:
     - /venv/bin/gunicorn
     - keep.api.api:get_app
     - --bind
-    - 0.0.0.0:8080
+    - 127.0.0.1:8079   # solo el sidecar keep-identity-proxy (INFRA-2526)
     - --workers
     - "4"
     - -k
@@ -1040,13 +1040,30 @@ backend:
     - /venv/lib/python3.13/site-packages/keep/api/config.py
     - --preload
 
+  # INFRA-2526: sidecar nativo (initContainer con restartPolicy: Always). El chart 0.1.96
+  # fija `targetPort: http` y no admite sidecars normales; por eso el sidecar ocupa el 8080
+  # (Service, sondas y consumidores no cambian) y keep pasa a 127.0.0.1:8079.
+  extraInitContainers:
+    - name: identity-proxy
+      image: docker.io/nginxinc/nginx-unprivileged:1.29-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6
+      restartPolicy: Always
+      command: [nginx, -c, /etc/keep-proxy/nginx.conf, -g, "daemon off;"]
+      volumeMounts:
+        - name: identity-proxy
+          mountPath: /etc/keep-proxy
+          readOnly: true
+  extraVolumes:
+    - name: identity-proxy
+      configMap:
+        name: keep-identity-proxy
+
   env:
     # URL pública del backend, la que el navegador usa. Con el ingress del chart
     # desactivado hay que fijarla: los helpers caerían a /backend.
     - name: KEEP_API_URL
       value: https://keep-api.e-dani.com
     - name: PORT
-      value: "8080"
+      value: "8079"
     # --- SC-1711 / INFRA-751: reparto del scheduler entre backend y keepsvc-scheduler ---
     # SCHEDULER es `true` por defecto en el código de Keep (api.py:
     # `config("SCHEDULER", default="true")`) y el lifespan lo arranca EN CADA
