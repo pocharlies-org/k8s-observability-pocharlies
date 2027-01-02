@@ -2,6 +2,7 @@
 
 Estático siempre; con `nginx` en PATH (o NGINX_BIN) además arranca la config real
 contra un backend falso y comprueba qué cabeceras llegan por cada puerto."""
+import ipaddress
 import json
 import os
 import shutil
@@ -59,6 +60,54 @@ class Static(unittest.TestCase):
                     self.assertNotIn("keep-backend", [s["name"] for s in route["services"]])
         env = {e["name"]: e.get("value") for e in load("keep/values.yaml")["frontend"]["env"]}
         self.assertEqual(env["API_URL"], "http://keep-backend-sso:8080")
+
+
+def admitted(port, namespace, labels, ip):
+    """Semántica de NetworkPolicy (ingress) sobre el manifiesto: ¿entra este pod al puerto?"""
+    def selects(selector, have):
+        ok = all(have.get(k) == v for k, v in selector.get("matchLabels", {}).items())
+        for e in selector.get("matchExpressions", []):
+            assert e["operator"] == "In", e
+            ok = ok and have.get(e["key"]) in e["values"]
+        return ok
+
+    def peer(p):
+        if "ipBlock" in p:
+            return ipaddress.ip_address(ip) in ipaddress.ip_network(p["ipBlock"]["cidr"])
+        if "namespaceSelector" in p:
+            if not selects(p["namespaceSelector"], {"kubernetes.io/metadata.name": namespace}):
+                return False
+        elif namespace != "monitoring":
+            return False
+        return selects(p.get("podSelector", {}), labels)
+
+    for rule in load("manifests/keep-backend-networkpolicy.yaml")["spec"]["ingress"]:
+        if port in [x["port"] for x in rule["ports"]]:
+            if "from" not in rule or any(peer(p) for p in rule["from"]):
+                return True
+    return False
+
+
+class WhoReaches(unittest.TestCase):
+    DASHBOARD = [("control-nexus", {"app": "dgx-dashboard-backend"}),
+                 ("control-nexus", {"app": "dgx-dashboard-productor",
+                                    "app.kubernetes.io/name": "dgx-dashboard-productor"})]
+    OTHERS = [("default", {}),
+              ("sre-pruebas", {"app": "cualquiera"}),
+              ("default", {"app": "dgx-dashboard-backend"}),
+              ("control-nexus", {"app": "dgx-dashboard-worker"}),
+              ("control-nexus", {}),
+              ("monitoring", {"app": "atlassian-mcp-probe"}),
+              ("paseo", {"app.kubernetes.io/name": "orca-atlantic"})]
+
+    def test_dashboard_pods_reach_trusted_port(self):
+        for namespace, labels in self.DASHBOARD:
+            self.assertTrue(admitted(8081, namespace, labels, "10.42.4.77"), labels)
+
+    def test_any_other_pod_is_rejected_on_trusted_port_but_not_on_8080(self):
+        for namespace, labels in self.OTHERS:
+            self.assertFalse(admitted(8081, namespace, labels, "10.42.4.77"), (namespace, labels))
+            self.assertTrue(admitted(8080, namespace, labels, "10.42.4.77"), (namespace, labels))
 
 
 class Echo(BaseHTTPRequestHandler):
