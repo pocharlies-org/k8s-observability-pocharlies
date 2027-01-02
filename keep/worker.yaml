@@ -57,8 +57,7 @@ metadata:
     app.kubernetes.io/component: worker
     keep-component: worker
 spec:
-  # INFRA-2526: parado durante la ventana de rotación; se revierte en C5.
-  replicas: 0
+  replicas: 1
   strategy:
     type: Recreate
   selector:

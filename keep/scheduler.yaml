@@ -56,8 +56,7 @@ metadata:
     app.kubernetes.io/component: scheduler
     keep-component: scheduler
 spec:
-  # INFRA-2526: parado durante la ventana de rotación; se revierte en C5.
-  replicas: 0
+  replicas: 1
   strategy:
     type: Recreate
   selector:
