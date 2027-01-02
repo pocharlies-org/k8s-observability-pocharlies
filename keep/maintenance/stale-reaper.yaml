@@ -308,6 +308,8 @@ metadata:
 spec:
   # Cada 15 min, el mismo ritmo que el repeat_interval de AM hacia Keep.
   schedule: "*/15 * * * *"
+  # INFRA-2526: suspendido durante la ventana de rotación; se revierte en C5.
+  suspend: true
   timeZone: Europe/Madrid
   concurrencyPolicy: Forbid
   # 2 en vez de 1 (INFRA-1627): con 1, el job que cerró un incident se borra al

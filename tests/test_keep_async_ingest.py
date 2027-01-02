@@ -104,7 +104,8 @@ class WorkerIsTheOnlyConsumer(unittest.TestCase):
         self.env = env_of(self.c["env"])
 
     def test_single_consumer_shape(self):
-        self.assertEqual(self.doc["spec"]["replicas"], 1)
+        # INFRA-2526: 0 solo durante la ventana de rotación; el revert (C5) lo devuelve a 1.
+        self.assertEqual(self.doc["spec"]["replicas"], 0)
         self.assertEqual(self.doc["spec"]["strategy"]["type"], "Recreate",
                          "Recreate: RollingUpdate solapa dos consumidores y "
                          "rompe el orden FIFO firing→resolved")
