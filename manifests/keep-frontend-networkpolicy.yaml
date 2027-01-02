@@ -1,0 +1,55 @@
+# INFRA-2526: keep-frontend corre con AUTH_TYPE=OAUTH2PROXY, se cree las cabeceras
+# x-auth-request-* y reenvía a keep-backend. Quien llegue al Service sin pasar por
+# Traefik (sso-chain, que las sustituye) entra como quien diga. Solo Traefik.
+#
+# traefik-edge es hostNetwork: desde otro nodo llega con la IP flannel.1 del nodo
+# (10.42.N.0) y desde el mismo, y las sondas del kubelet, con cni0 (10.42.N.1).
+# Nodo nuevo con N > 12: añadirlo aquí.
+#
+# NO corta `kubectl port-forward` (entra por localhost del pod): eso es RBAC.
+# keep-backend queda sin cubrir: sus consumidores legítimos están en muchas ns.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keep-frontend
+  namespace: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: keep
+      keep-component: frontend
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: traefik-lan}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: traefik}
+        - ipBlock: {cidr: 10.42.0.0/32}
+        - ipBlock: {cidr: 10.42.0.1/32}
+        - ipBlock: {cidr: 10.42.1.0/32}
+        - ipBlock: {cidr: 10.42.1.1/32}
+        - ipBlock: {cidr: 10.42.2.0/32}
+        - ipBlock: {cidr: 10.42.2.1/32}
+        - ipBlock: {cidr: 10.42.3.0/32}
+        - ipBlock: {cidr: 10.42.3.1/32}
+        - ipBlock: {cidr: 10.42.4.0/32}
+        - ipBlock: {cidr: 10.42.4.1/32}
+        - ipBlock: {cidr: 10.42.5.0/32}
+        - ipBlock: {cidr: 10.42.5.1/32}
+        - ipBlock: {cidr: 10.42.6.0/32}
+        - ipBlock: {cidr: 10.42.6.1/32}
+        - ipBlock: {cidr: 10.42.7.0/32}
+        - ipBlock: {cidr: 10.42.7.1/32}
+        - ipBlock: {cidr: 10.42.8.0/32}
+        - ipBlock: {cidr: 10.42.8.1/32}
+        - ipBlock: {cidr: 10.42.9.0/32}
+        - ipBlock: {cidr: 10.42.9.1/32}
+        - ipBlock: {cidr: 10.42.10.0/32}
+        - ipBlock: {cidr: 10.42.10.1/32}
+        - ipBlock: {cidr: 10.42.11.0/32}
+        - ipBlock: {cidr: 10.42.11.1/32}
+        - ipBlock: {cidr: 10.42.12.0/32}
+        - ipBlock: {cidr: 10.42.12.1/32}
+      ports:
+        - {protocol: TCP, port: 3000}
