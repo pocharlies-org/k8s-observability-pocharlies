@@ -1376,7 +1376,7 @@ frontend:
   env:
     # Los helpers del chart respetan estos valores si están puestos aquí.
     - name: API_URL
-      value: http://keep-backend:8080          # server-side, in-cluster
+      value: http://keep-backend-sso:8080      # server-side, con identidad (INFRA-2526)
     # MISMO ORIGEN QUE LA UI, bajo /backend (Traefik hace stripPrefix). Y esto
     # NO es estética: es el default del propio chart, del que nos habíamos
     # salido.

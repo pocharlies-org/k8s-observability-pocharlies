@@ -106,7 +106,7 @@ spec:
           namespace: keycloak
         - name: keep-backend-stripprefix
       services:
-        - name: keep-backend
+        - name: keep-backend-sso
           port: 8080
     - kind: Rule
       match: Host(`keep.lan.e-dani.com`) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`))
@@ -163,7 +163,7 @@ spec:
         - name: sso-chain
           namespace: keycloak
       services:
-        - name: keep-backend
+        - name: keep-backend-sso
           port: 8080
   tls:
     secretName: wildcard-lan-tls
