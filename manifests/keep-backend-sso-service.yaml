@@ -14,4 +14,4 @@ spec:
   ports:
     - name: http
       port: 8080
-      targetPort: http
+      targetPort: 8081   # puerto del sidecar keep-identity-proxy

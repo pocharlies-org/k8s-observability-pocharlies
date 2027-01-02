@@ -271,3 +271,9 @@ igual). Necesita Postgres: sin `AURORA_TEST_PG_DSN` se salta en local y **falla 
   Test: `tests/test_keep_async_ingest.py`.
 
 Última verificación contra el código: 2026-10-03 · 09373a7 (origin/main)
+
+## Identidad en keep-backend (INFRA-2526)
+
+Sidecar `keep-identity-proxy`: 8080 (`keep-backend`, consumidores con API key) borra `x-auth-request-*` y
+`x-forwarded-*` de identidad; 8081 (`keep-backend-sso`, Traefik y frontend, NetworkPolicy) las conserva.
+Keep escucha solo en `127.0.0.1:8079`. Una ruta Traefik nueva hacia Keep usa `keep-backend-sso`.
