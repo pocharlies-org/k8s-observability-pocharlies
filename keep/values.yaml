@@ -32,6 +32,9 @@ websocket:
 
 backend:
   enabled: true
+  # INFRA-2526: subir el valor rueda keep-backend para que relea los secretos rotados.
+  podAnnotations:
+    e-dani.com/credentials-generation: "inf2526-v1"
   # UNA réplica, y es un cambio de criterio consciente.
   #
   # Aquí ponía 2 con el razonamiento "Keep es el único notificador: una réplica
