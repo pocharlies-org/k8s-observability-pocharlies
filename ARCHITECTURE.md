@@ -275,5 +275,6 @@ igual). Necesita Postgres: sin `AURORA_TEST_PG_DSN` se salta en local y **falla 
 ## Identidad en keep-backend (INFRA-2526)
 
 Sidecar `keep-identity-proxy`: 8080 (`keep-backend`, consumidores con API key) borra `x-auth-request-*` y
-`x-forwarded-*` de identidad; 8081 (`keep-backend-sso`, Traefik y frontend, NetworkPolicy) las conserva.
+`x-forwarded-*` de identidad; 8081 (`keep-backend-sso`, Traefik, frontend y dashboard DGX backend/productor, NetworkPolicy) las conserva.
+Seguimiento: API key propia con rol `noc` para el dashboard y cerrar esa excepción.
 Keep escucha solo en `127.0.0.1:8079`. Una ruta Traefik nueva hacia Keep usa `keep-backend-sso`.

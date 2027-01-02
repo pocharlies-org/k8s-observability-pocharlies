@@ -1,7 +1,7 @@
 # INFRA-2526: keep-backend corre con AUTH_TYPE=OAUTH2PROXY y se cree x-auth-request-*.
 # Este sidecar es lo único que escucha en la red del pod; keep está en 127.0.0.1:8079.
 #   8080 (Service keep-backend, consumidores con API key): BORRA las cabeceras de identidad.
-#   8081 (Service keep-backend-sso, Traefik con sso-chain y frontend): las conserva;
+#   8081 (Service keep-backend-sso, Traefik con sso-chain, frontend y dashboard DGX): las conserva;
 #        solo lo alcanzan ellos (NetworkPolicy keep-backend).
 apiVersion: v1
 kind: ConfigMap

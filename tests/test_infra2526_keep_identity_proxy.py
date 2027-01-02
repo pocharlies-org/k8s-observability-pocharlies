@@ -46,7 +46,11 @@ class Static(unittest.TestCase):
         self.assertNotIn("from", open_rule)
         self.assertEqual([p["port"] for p in open_rule["ports"]], [8080])
         self.assertEqual([p["port"] for p in trusted["ports"]], [8081])
-        self.assertTrue(trusted["from"])
+        dashboard = [f for f in trusted["from"]
+                     if f.get("namespaceSelector", {}).get("matchLabels", {}).get("kubernetes.io/metadata.name") == "control-nexus"]
+        self.assertEqual(len(dashboard), 1)
+        self.assertEqual(dashboard[0]["podSelector"]["matchExpressions"][0]["values"],
+                         ["dgx-dashboard-backend", "dgx-dashboard-productor"])
 
     def test_traefik_routes_and_frontend_use_trusted_service(self):
         for doc in yaml.safe_load_all((ROOT / "manifests/ingressroutes.yaml").read_text()):
