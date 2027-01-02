@@ -35,6 +35,15 @@ $ python3 -c "yaml.safe_load_all('manifests/rules.yaml')"
 - [ ] Evidencia en vivo tras merge y sync de ArgoCD `k8s-observability`: `kubectl -n monitoring get vmrule qwen38-flash-next-runtime-health` → NotFound; `ALERTS{alertname="RecordingRulesNoData"}` sin series para `qwen38-flash-next.runtime-health`; `monitoring-degraded` sin disparo por estas reglas (Keep MON-25017 deja de sostenerse) — **pendiente de la verificación post-merge** (release/qa).
 - [ ] No tocar otras reglas de monitoring ni alertas de otros grupos — hecho (solo se elimina el documento VMRule qwen38); anotar el ticket en SC-7789 — comentario añadido por el developer.
 
+## Pendiente tras el sync
+
+- Regenerar `docs/alert-routing-matrix.md` con `scripts/alert_routing.py matrix` cuando ArgoCD haya sincronizado (el script toma la unión de VMRules del clúster y de `manifests/`; hoy el clúster aún tiene la VMRule y por eso la matriz sigue listando `Qwen38SpeculationWedged` y `Qwen38ZombieRequests` en las líneas 547-548). No se edita a mano.
+
+## Barrido de código muerto
+
+- Sin consumidores huérfanos de las recording rules `qwen38:*` ni de las dos alertas en dashboards, tests, scripts, Keep, Alertmanager ni CI.
+- Única referencia desfasada: `docs/alert-routing-matrix.md:547-548` (documento generado; ver «Pendiente tras el sync»).
+
 ## Reutilizado
 
 - `manifests/rules.yaml` existente; sin ficheros nuevos ni cambios de kustomization (la VMRule vivía en ese mismo fichero).
